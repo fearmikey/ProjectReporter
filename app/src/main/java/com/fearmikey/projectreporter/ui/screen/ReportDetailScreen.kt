@@ -7,6 +7,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -152,6 +153,19 @@ fun ReportDetailScreen(
         viewModel.setProjectId(projectId)
     }
 
+    LaunchedEffect(Unit) {
+        // A toast stays visible above the full-screen photo viewer, unlike the snackbar.
+        viewModel.galleryMessages.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // System photo picker: no storage permission needed (falls back to the document picker
+    // on devices without it). Picked photos are copied into the app by the view model.
+    val importPhotosLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris -> viewModel.importPhotos(uris) }
+
     var showCamera by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -266,6 +280,17 @@ fun ReportDetailScreen(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    SmallFloatingActionButton(
+                        onClick = {
+                            importPhotosLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Import from gallery")
+                    }
                     ExtendedFloatingActionButton(
                         onClick = { showCamera = true },
                         icon = { Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(24.dp)) },
@@ -459,7 +484,8 @@ fun ReportDetailScreen(
             onDelete = {
                 photoIdToView = null
                 moveToRecycleBin(listOf(photo), emptyList())
-            }
+            },
+            onSaveToGallery = { viewModel.savePhotoToGallery(photo) }
         )
     }
 

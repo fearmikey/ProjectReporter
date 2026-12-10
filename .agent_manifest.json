@@ -101,13 +101,16 @@
         "WordExportService": "app/src/main/java/com/fearmikey/projectreporter/util/WordExportService.kt",
         "BackupService": "app/src/main/java/com/fearmikey/projectreporter/util/BackupService.kt",
         "PhotoWatermark": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoWatermark.kt",
+        "PhotoGalleryService": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryService.kt",
+        "PhotoGalleryFiles": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryFiles.kt",
         "NotificationService": "app/src/main/java/com/fearmikey/projectreporter/util/NotificationService.kt",
         "OpenDownloadsActivity": "app/src/main/java/com/fearmikey/projectreporter/util/OpenDownloadsActivity.kt",
         "RoleLabels": "app/src/main/java/com/fearmikey/projectreporter/util/RoleLabels.kt"
       },
       "unit_tests": {
         "NoteFormatterTest": "app/src/test/java/com/fearmikey/projectreporter/ui/component/NoteFormatterTest.kt",
-        "BackupServiceTest": "app/src/test/java/com/fearmikey/projectreporter/util/BackupServiceTest.kt"
+        "BackupServiceTest": "app/src/test/java/com/fearmikey/projectreporter/util/BackupServiceTest.kt",
+        "PhotoGalleryFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoGalleryFilesTest.kt"
       }
     }
   },
@@ -150,6 +153,20 @@
       ],
       "entities": [
         "app/src/main/java/com/fearmikey/projectreporter/data/entity/PhotoEntity.kt"
+      ]
+    },
+    "photo_gallery_import_export": {
+      "description": "Import photos from the device gallery via the system photo picker (no storage permission; copied into app storage, EXIF capture time kept, not watermarked) and save individual photos to Pictures/ProjectReporter via MediaStore (no permission on API 29+).",
+      "ui": [
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt (import FAB, PickMultipleVisualMedia launcher, result toasts)",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt (\"Save to gallery\" menu item)"
+      ],
+      "viewmodel": [
+        "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/ReportViewModel.kt (importPhotos, savePhotoToGallery, galleryMessages)"
+      ],
+      "repository_and_utils": [
+        "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryService.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryFiles.kt"
       ]
     },
     "note_management_and_rich_formatting": {
