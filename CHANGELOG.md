@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Import photos from the gallery into a report: the new button above **Take Photo** opens the system photo picker (one or several photos, no storage permission needed). Imported photos are copied into the app, keep their original capture time when the photo has one, and aren't watermarked.
+- **Save to gallery** in the photo viewer's menu saves a copy of a photo (watermark included) to `Pictures/ProjectReporter`.
+
 ## [1.5.4] - 2026-11-25
 No app functionality changes.
 

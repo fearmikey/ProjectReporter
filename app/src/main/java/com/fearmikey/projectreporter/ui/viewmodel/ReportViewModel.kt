@@ -11,6 +11,8 @@ import com.fearmikey.projectreporter.data.model.ReportBranding
 import com.fearmikey.projectreporter.data.repository.ReportRepository
 import com.fearmikey.projectreporter.data.repository.SettingsRepository
 import com.fearmikey.projectreporter.util.PdfExportService
+import com.fearmikey.projectreporter.util.PhotoGalleryFiles
+import com.fearmikey.projectreporter.util.PhotoGalleryService
 import com.fearmikey.projectreporter.util.WordExportService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,13 +29,18 @@ class ReportViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val pdfExportService: PdfExportService,
     private val wordExportService: WordExportService,
-    private val notificationService: com.fearmikey.projectreporter.util.NotificationService
+    private val notificationService: com.fearmikey.projectreporter.util.NotificationService,
+    private val photoGalleryService: PhotoGalleryService
 ) : ViewModel() {
 
     private val _projectId = MutableStateFlow<String?>(null)
     
     private val _pdfExportResult = MutableSharedFlow<Result<Unit>>()
     val pdfExportResult = _pdfExportResult.asSharedFlow()
+
+    /** Short user-facing results of gallery imports/exports (shown as toasts). */
+    private val _galleryMessages = MutableSharedFlow<String>()
+    val galleryMessages = _galleryMessages.asSharedFlow()
     
     val project: StateFlow<ProjectEntity?> = _projectId
         .flatMapLatest { id ->
@@ -95,6 +102,52 @@ class ReportViewModel @Inject constructor(
                 annotation = annotation
             )
             repository.insertPhoto(photo)
+        }
+    }
+
+    /**
+     * Copies photos picked from the gallery into the app and adds them to this project, keeping
+     * the picker's order. Each photo keeps its EXIF capture time (import time when it has none).
+     */
+    fun importPhotos(uris: List<android.net.Uri>) {
+        val id = _projectId.value ?: return
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            var imported = 0
+            for (uri in uris) {
+                photoGalleryService.importPhoto(uri).onSuccess { photo ->
+                    repository.insertPhoto(
+                        PhotoEntity(
+                            projectId = id,
+                            imageUri = photo.uri.toString(),
+                            timestampOverlay = PhotoGalleryFiles.formatTimestamp(photo.capturedAt),
+                            timestamp = photo.capturedAt,
+                            annotation = ""
+                        )
+                    )
+                    imported++
+                }
+            }
+            val failed = uris.size - imported
+            _galleryMessages.emit(
+                when {
+                    failed == 0 -> if (imported == 1) "Photo imported" else "$imported photos imported"
+                    imported == 0 -> if (failed == 1) "Couldn't import the photo" else "Couldn't import the photos"
+                    else -> "$imported imported, $failed couldn't be imported"
+                }
+            )
+        }
+    }
+
+    /** Saves a copy of [photo] to the device gallery (Pictures/ProjectReporter). */
+    fun savePhotoToGallery(photo: PhotoEntity) {
+        val projectName = project.value?.projectName.orEmpty()
+        viewModelScope.launch {
+            val result = photoGalleryService.saveToGallery(photo, projectName)
+            _galleryMessages.emit(
+                if (result.isSuccess) "Saved to Pictures/${PhotoGalleryFiles.GALLERY_FOLDER}"
+                else "Couldn't save the photo to the gallery"
+            )
         }
     }
 
