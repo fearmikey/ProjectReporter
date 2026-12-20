@@ -12,7 +12,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -26,10 +25,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +47,8 @@ import com.fearmikey.projectreporter.ui.component.NoteEditorDialog
 import com.fearmikey.projectreporter.ui.component.NoteFormatter
 import com.fearmikey.projectreporter.ui.component.rememberAppHaptics
 import com.fearmikey.projectreporter.ui.component.PhotoDetailDialog
+import com.fearmikey.projectreporter.ui.component.ScrollbarMath
+import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.StatusBarContentFor
 import com.fearmikey.projectreporter.ui.viewmodel.ReportViewModel
 import com.fearmikey.projectreporter.ui.viewmodel.SettingsViewModel
@@ -427,15 +426,18 @@ fun ReportDetailScreen(
                     }
                 }
 
-                if (reportItems.isNotEmpty()) {
-                    VerticalScrollbar(
-                        gridState = gridState,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(padding)
-                            .padding(end = 4.dp)
+                // Notes span the full row, so rows can't be derived from the item count.
+                val gridRowStarts = remember(reportItems) {
+                    ScrollbarMath.gridRowStarts(
+                        reportItems.map { if (it is ReportItem.Note) 3 else 1 },
+                        columns = 3
                     )
                 }
+                VerticalScrollbar(
+                    state = gridState,
+                    rowStartIndices = gridRowStarts,
+                    modifier = Modifier.padding(padding)
+                )
             }
         }
 
@@ -659,43 +661,6 @@ fun ExportOptionsDialog(
             }
         }
     )
-}
-
-@Composable
-fun VerticalScrollbar(
-    gridState: LazyGridState,
-    modifier: Modifier = Modifier
-) {
-    val scrollbarAlpha by animateFloatAsState(
-        targetValue = if (gridState.isScrollInProgress) 1f else 0f,
-        animationSpec = tween(durationMillis = 500),
-        label = "alpha"
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxHeight(0.5f)
-            .width(4.dp)
-            .alpha(scrollbarAlpha)
-            .background(Color.Gray.copy(alpha = 0.5f), CircleShape)
-    ) {
-        val layoutInfo = gridState.layoutInfo
-        val totalItems = layoutInfo.totalItemsCount
-        val visibleItems = layoutInfo.visibleItemsInfo.size
-        if (totalItems > visibleItems && visibleItems > 0) {
-            val scrollFraction = gridState.firstVisibleItemIndex.toFloat() / (totalItems - visibleItems)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(visibleItems.toFloat() / totalItems)
-                    .align(Alignment.TopCenter)
-                    .graphicsLayer {
-                        translationY = 100.dp.toPx() * scrollFraction // Rough adjustment
-                    }
-                    .background(Color.DarkGray, CircleShape)
-            )
-        }
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

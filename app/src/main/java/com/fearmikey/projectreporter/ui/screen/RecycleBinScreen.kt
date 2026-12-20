@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.component.rememberAppHaptics
 import com.fearmikey.projectreporter.ui.viewmodel.DeletedItem
 import com.fearmikey.projectreporter.ui.viewmodel.RecycleBinViewModel
@@ -44,6 +46,7 @@ fun RecycleBinScreen(
     var itemToDeleteForever by remember { mutableStateOf<DeletedItem?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val binListState = rememberLazyListState()
     val haptics = rememberAppHaptics()
 
     Scaffold(
@@ -125,32 +128,38 @@ fun RecycleBinScreen(
                 }
             }
         } else {
-            LazyColumn(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(padding)
             ) {
-                item {
-                    Text(
-                        text = "Items are permanently deleted after 30 days.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
+                LazyColumn(
+                    state = binListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        Text(
+                            text = "Items are permanently deleted after 30 days.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
+                    items(deletedItems, key = { it.id }) { item ->
+                        DeletedItemCard(
+                            item = item,
+                            onRestore = {
+                                viewModel.restoreItem(item)
+                                haptics.restored()
+                                scope.launch { snackbarHostState.showSnackbar("${item.label} restored") }
+                            },
+                            onDeletePermanently = { itemToDeleteForever = item }
+                        )
+                    }
                 }
-                items(deletedItems, key = { it.id }) { item ->
-                    DeletedItemCard(
-                        item = item,
-                        onRestore = {
-                            viewModel.restoreItem(item)
-                            haptics.restored()
-                            scope.launch { snackbarHostState.showSnackbar("${item.label} restored") }
-                        },
-                        onDeletePermanently = { itemToDeleteForever = item }
-                    )
-                }
+                VerticalScrollbar(binListState)
             }
         }
 

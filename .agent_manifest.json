@@ -87,6 +87,7 @@
           "NoteFormatter": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteFormatter.kt",
           "PhotoDetailDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt",
           "EditProjectDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/EditProjectDialog.kt",
+          "Scrollbar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/Scrollbar.kt",
           "AppHaptics": "app/src/main/java/com/fearmikey/projectreporter/ui/component/AppHaptics.kt"
         },
         "theme": {
@@ -257,6 +258,22 @@
       ],
       "models": [
         "app/src/main/java/com/fearmikey/projectreporter/data/model/ReportBranding.kt"
+      ]
+    },
+    "scrollbars": {
+      "description": "One shared vertical scrollbar overlay (BoxScope.VerticalScrollbar overloads for ScrollState, LazyListState and LazyGridState) on every scrollable screen and dialog: thumb sized viewport/content and placed by scroll offset (lazy containers estimate from the average visible row height incl. spacing; the report grid passes row starts because notes span all 3 columns), shown while scrolling and 1.5 s after, hidden when content fits, thumb draggable for fast scrolling (24 dp touch target on the thumb only, only while visible). Pure geometry in ScrollbarMath (unit tested).",
+      "ui": [
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/Scrollbar.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/MainDashboardScreen.kt (project list, New Site Report dialog)",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt (photo/note grid)",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/RecycleBinScreen.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProfileSetupScreen.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt (photo note text)",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/EditProjectDialog.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/fearmikey/projectreporter/ui/component/ScrollbarMathTest.kt"
       ]
     },
     "backup_and_restore": {

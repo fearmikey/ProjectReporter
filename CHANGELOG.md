@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 - Share photos with other apps (messages, email, cloud storage): select photos in a report and choose **Share** in the ⋮ menu, or use **Share** in the photo viewer's menu. Photos are shared as stored (watermark included) with readable file names like `Bridge_Inspection_20261210_143005.jpg`.
 - **Save to gallery** in a report's selection menu saves all selected photos to `Pictures/ProjectReporter` at once. Notes in the selection are skipped by Share and Save to gallery.
 
+### Changed
+
+- Scroll bars on every scrollable screen and dialog (project list, report grid, Recycle Bin, Settings, profile setup, the project dialogs and long photo notes). The thumb now matches how much of the content is on screen and where you are, shows while you scroll and fades out 1.5 seconds later, stays hidden when everything fits, and can be dragged to jump through long lists. The report grid's old scroll bar sat at a fixed half height with a misplaced thumb.
+
 ## [1.5.4] - 2026-11-25
 No app functionality changes.
 

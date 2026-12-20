@@ -384,14 +384,18 @@ private fun PhotoNoteSummary(note: String, onEdit: () -> Unit) {
                     Text("Edit")
                 }
             }
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .padding(end = 12.dp)
-                    .heightIn(max = 180.dp)
-                    .verticalScroll(rememberScrollState())
-            )
+            val noteScrollState = rememberScrollState()
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .heightIn(max = 180.dp)
+                        .verticalScroll(noteScrollState)
+                )
+                VerticalScrollbar(noteScrollState)
+            }
         }
     }
 }
