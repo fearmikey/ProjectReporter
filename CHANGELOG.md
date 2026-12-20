@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 - Import photos from the gallery into a report: the new button above **Take Photo** opens the system photo picker (one or several photos, no storage permission needed). Imported photos are copied into the app, keep their original capture time when the photo has one, and aren't watermarked.
 - **Save to gallery** in the photo viewer's menu saves a copy of a photo (watermark included) to `Pictures/ProjectReporter`.
+- Share photos with other apps (messages, email, cloud storage): select photos in a report and choose **Share** in the ⋮ menu, or use **Share** in the photo viewer's menu. Photos are shared as stored (watermark included) with readable file names like `Bridge_Inspection_20261210_143005.jpg`.
+- **Save to gallery** in a report's selection menu saves all selected photos to `Pictures/ProjectReporter` at once. Notes in the selection are skipped by Share and Save to gallery.
 
 ## [1.5.4] - 2026-11-25
 No app functionality changes.

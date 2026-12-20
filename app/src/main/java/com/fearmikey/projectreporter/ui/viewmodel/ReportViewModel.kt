@@ -13,9 +13,12 @@ import com.fearmikey.projectreporter.data.repository.SettingsRepository
 import com.fearmikey.projectreporter.util.PdfExportService
 import com.fearmikey.projectreporter.util.PhotoGalleryFiles
 import com.fearmikey.projectreporter.util.PhotoGalleryService
+import com.fearmikey.projectreporter.util.PhotoShareFiles
+import com.fearmikey.projectreporter.util.PhotoShareService
 import com.fearmikey.projectreporter.util.WordExportService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -30,7 +33,8 @@ class ReportViewModel @Inject constructor(
     private val pdfExportService: PdfExportService,
     private val wordExportService: WordExportService,
     private val notificationService: com.fearmikey.projectreporter.util.NotificationService,
-    private val photoGalleryService: PhotoGalleryService
+    private val photoGalleryService: PhotoGalleryService,
+    private val photoShareService: PhotoShareService
 ) : ViewModel() {
 
     private val _projectId = MutableStateFlow<String?>(null)
@@ -41,6 +45,12 @@ class ReportViewModel @Inject constructor(
     /** Short user-facing results of gallery imports/exports (shown as toasts). */
     private val _galleryMessages = MutableSharedFlow<String>()
     val galleryMessages = _galleryMessages.asSharedFlow()
+
+    /** Share-sheet intents ready to launch (the screen starts them, it owns the activity). */
+    private val _shareIntents = MutableSharedFlow<android.content.Intent>()
+    val shareIntents = _shareIntents.asSharedFlow()
+    private var shareJob: Job? = null
+    private var saveJob: Job? = null
     
     val project: StateFlow<ProjectEntity?> = _projectId
         .flatMapLatest { id ->
@@ -148,6 +158,35 @@ class ReportViewModel @Inject constructor(
                 if (result.isSuccess) "Saved to Pictures/${PhotoGalleryFiles.GALLERY_FOLDER}"
                 else "Couldn't save the photo to the gallery"
             )
+        }
+    }
+
+    /**
+     * Saves copies of several photos to the gallery, one after the other, then shows a single
+     * toast with the count. A second tap while a save is running is ignored.
+     */
+    fun savePhotosToGallery(photos: List<PhotoEntity>) {
+        if (photos.isEmpty() || saveJob?.isActive == true) return
+        val projectName = project.value?.projectName.orEmpty()
+        saveJob = viewModelScope.launch {
+            val saved = photos.count { photoGalleryService.saveToGallery(it, projectName).isSuccess }
+            _galleryMessages.emit(PhotoShareFiles.gallerySaveMessage(saved, photos.size - saved))
+        }
+    }
+
+    /**
+     * Prepares [photos] for the system share sheet (temporary copies with readable names) and
+     * emits the chooser intent on [shareIntents]. A second tap while copying is ignored.
+     */
+    fun sharePhotos(photos: List<PhotoEntity>) {
+        if (photos.isEmpty() || shareJob?.isActive == true) return
+        val projectName = project.value?.projectName.orEmpty()
+        shareJob = viewModelScope.launch {
+            photoShareService.createShareIntent(photos, projectName)
+                .onSuccess { _shareIntents.emit(it) }
+                .onFailure {
+                    _galleryMessages.emit(if (photos.size == 1) "Couldn't share the photo" else "Couldn't share the photos")
+                }
         }
     }
 

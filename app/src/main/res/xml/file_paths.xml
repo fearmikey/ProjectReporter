@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the temporary share copies are exposed; the app's photos and backups stay private. -->
+<paths>
+    <cache-path name="shared_photos" path="shared_photos/" />
+</paths>
