@@ -1,6 +1,7 @@
 package com.fearmikey.projectreporter.ui.screen
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -52,6 +53,7 @@ import com.fearmikey.projectreporter.ui.component.PhotoDetailDialog
 import com.fearmikey.projectreporter.ui.theme.StatusBarContentFor
 import com.fearmikey.projectreporter.ui.viewmodel.ReportViewModel
 import com.fearmikey.projectreporter.ui.viewmodel.SettingsViewModel
+import com.fearmikey.projectreporter.util.PhotoShareFiles
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,6 +99,7 @@ fun ReportDetailScreen(
     val scope = rememberCoroutineScope()
     val haptics = rememberAppHaptics()
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showSelectionMenu by remember { mutableStateOf(false) }
 
     val reportItems = remember(photos, notes) {
         (photos.map { ReportItem.Photo(it) } + notes.map { ReportItem.Note(it) })
@@ -157,6 +160,16 @@ fun ReportDetailScreen(
         // A toast stays visible above the full-screen photo viewer, unlike the snackbar.
         viewModel.galleryMessages.collect { message ->
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.shareIntents.collect { intent ->
+            try {
+                context.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "No app available to share with", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -229,11 +242,50 @@ fun ReportDetailScreen(
                             }) {
                                 Icon(Icons.Default.SelectAll, contentDescription = "Select all")
                             }
+                            // Share / Save to gallery act on the selected photos only (notes are skipped),
+                            // in the order the grid shows them.
+                            val photoIds = PhotoShareFiles.photoIdsInSelection(selectedIds)
+                            val photosToExport = reportItems.mapNotNull { item ->
+                                (item as? ReportItem.Photo)?.photo?.takeIf { it.photoId in photoIds }
+                            }
                             IconButton(
                                 onClick = { showDeleteConfirm = true },
                                 enabled = selectedIds.isNotEmpty()
                             ) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            }
+                            // In an overflow menu: with two more icons, a two-digit count wraps at 360 dp.
+                            Box {
+                                IconButton(
+                                    onClick = { showSelectionMenu = true },
+                                    enabled = photosToExport.isNotEmpty()
+                                ) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                                }
+                                DropdownMenu(
+                                    expanded = showSelectionMenu && photosToExport.isNotEmpty(),
+                                    onDismissRequest = { showSelectionMenu = false }
+                                ) {
+                                    val count = photosToExport.size
+                                    DropdownMenuItem(
+                                        text = { Text(if (count == 1) "Share photo" else "Share $count photos") },
+                                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                                        onClick = {
+                                            showSelectionMenu = false
+                                            viewModel.sharePhotos(photosToExport)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Save to gallery") },
+                                        leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
+                                        onClick = {
+                                            showSelectionMenu = false
+                                            viewModel.savePhotosToGallery(photosToExport)
+                                            isSelectionMode = false
+                                            selectedIds = emptySet()
+                                        }
+                                    )
+                                }
                             }
                         } else {
                             IconButton(
@@ -485,7 +537,8 @@ fun ReportDetailScreen(
                 photoIdToView = null
                 moveToRecycleBin(listOf(photo), emptyList())
             },
-            onSaveToGallery = { viewModel.savePhotoToGallery(photo) }
+            onSaveToGallery = { viewModel.savePhotoToGallery(photo) },
+            onShare = { viewModel.sharePhotos(listOf(photo)) }
         )
     }
 

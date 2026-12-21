@@ -87,7 +87,8 @@ class PhotoGalleryService @Inject constructor(
         }
     }
 
-    private fun openPhoto(uri: Uri): InputStream? {
+    /** Opens a stored photo (`file://` path or content uri); null when the file is missing. */
+    internal fun openPhoto(uri: Uri): InputStream? {
         if (uri.scheme != "file" && uri.scheme != null) return context.contentResolver.openInputStream(uri)
         val path = uri.path ?: return null
         return File(path).takeIf { it.exists() }?.inputStream()

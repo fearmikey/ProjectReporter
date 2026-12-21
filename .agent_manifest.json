@@ -103,6 +103,8 @@
         "PhotoWatermark": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoWatermark.kt",
         "PhotoGalleryService": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryService.kt",
         "PhotoGalleryFiles": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryFiles.kt",
+        "PhotoShareService": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoShareService.kt",
+        "PhotoShareFiles": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoShareFiles.kt",
         "NotificationService": "app/src/main/java/com/fearmikey/projectreporter/util/NotificationService.kt",
         "OpenDownloadsActivity": "app/src/main/java/com/fearmikey/projectreporter/util/OpenDownloadsActivity.kt",
         "RoleLabels": "app/src/main/java/com/fearmikey/projectreporter/util/RoleLabels.kt"
@@ -110,7 +112,8 @@
       "unit_tests": {
         "NoteFormatterTest": "app/src/test/java/com/fearmikey/projectreporter/ui/component/NoteFormatterTest.kt",
         "BackupServiceTest": "app/src/test/java/com/fearmikey/projectreporter/util/BackupServiceTest.kt",
-        "PhotoGalleryFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoGalleryFilesTest.kt"
+        "PhotoGalleryFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoGalleryFilesTest.kt",
+        "PhotoShareFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoShareFilesTest.kt"
       }
     }
   },
@@ -167,6 +170,23 @@
       "repository_and_utils": [
         "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryService.kt",
         "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryFiles.kt"
+      ]
+    },
+    "photo_share_and_bulk_export": {
+      "description": "Share one or several photos through the system share sheet (ACTION_SEND / ACTION_SEND_MULTIPLE, image/*) and save several selected photos to Pictures/ProjectReporter at once. Photos are shared as stored (watermark included) from temporary copies named <Project>_<yyyyMMdd_HHmmss>.<ext> in cache/shared_photos (cleared before each share), served by androidx FileProvider (authority ${applicationId}.fileprovider, res/xml/file_paths.xml exposes only that cache folder); ClipData + FLAG_GRANT_READ_URI_PERMISSION grant every uri. Notes in a grid selection are ignored.",
+      "ui": [
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt (selection-mode overflow menu: Share / Save to gallery, shareIntents collector)",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt (\"Share\" menu item)"
+      ],
+      "viewmodel": [
+        "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/ReportViewModel.kt (sharePhotos, shareIntents, savePhotosToGallery)"
+      ],
+      "repository_and_utils": [
+        "app/src/main/java/com/fearmikey/projectreporter/util/PhotoShareService.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/PhotoShareFiles.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryService.kt (saveToGallery, openPhoto)",
+        "app/src/main/AndroidManifest.xml (FileProvider)",
+        "app/src/main/res/xml/file_paths.xml"
       ]
     },
     "note_management_and_rich_formatting": {

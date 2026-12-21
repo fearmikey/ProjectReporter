@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -85,6 +86,7 @@ import com.fearmikey.projectreporter.data.entity.PhotoEntity
  * @param onSaveNote called with the trimmed note text when it has changed.
  * @param onDelete moves the photo to the Recycle Bin.
  * @param onSaveToGallery saves a copy of the photo to the device gallery.
+ * @param onShare opens the system share sheet for the photo.
  */
 @Composable
 fun PhotoDetailDialog(
@@ -92,7 +94,8 @@ fun PhotoDetailDialog(
     onDismiss: () -> Unit,
     onSaveNote: (String) -> Unit,
     onDelete: () -> Unit,
-    onSaveToGallery: () -> Unit = {}
+    onSaveToGallery: () -> Unit = {},
+    onShare: () -> Unit = {}
 ) {
     var isEditing by rememberSaveable(photo.photoId) { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -137,7 +140,8 @@ fun PhotoDetailDialog(
                     onEdit = { isEditing = true },
                     onRemoveNote = { showRemoveNoteConfirm = true },
                     onDelete = { showDeleteConfirm = true },
-                    onSaveToGallery = onSaveToGallery
+                    onSaveToGallery = onSaveToGallery,
+                    onShare = onShare
                 )
 
                 ZoomableImage(
@@ -221,7 +225,8 @@ private fun PhotoTopBar(
     onEdit: () -> Unit,
     onRemoveNote: () -> Unit,
     onDelete: () -> Unit,
-    onSaveToGallery: () -> Unit
+    onSaveToGallery: () -> Unit,
+    onShare: () -> Unit
 ) {
     val iconColors = IconButtonDefaults.iconButtonColors(
         contentColor = Color.White,
@@ -280,6 +285,14 @@ private fun PhotoTopBar(
                     Icon(Icons.Default.MoreVert, contentDescription = "More options")
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { onShowMenu(false) }) {
+                    DropdownMenuItem(
+                        text = { Text("Share") },
+                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                        onClick = {
+                            onShowMenu(false)
+                            onShare()
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text("Save to gallery") },
                         leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
