@@ -1,8 +1,10 @@
 package com.fearmikey.projectreporter.ui.component
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,70 +36,79 @@ fun EditProjectDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit Site Report") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = id,
-                    onValueChange = {
-                        id = it
-                        errorMessage = null
-                    },
-                    label = { Text("Project Number (Optional)") },
-                    isError = errorMessage != null,
-                    supportingText = errorMessage?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Project Name") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = clientCompany,
-                    onValueChange = { clientCompany = it },
-                    label = { Text("Client Company") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = poc,
-                    onValueChange = { poc = it },
-                    label = { Text("Point of Contact (POC)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = phoneNumber,
-                    onValueChange = { phoneNumber = it },
-                    label = { Text("POC Phone Number") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
-                )
-                OutlinedTextField(
-                    value = engineer,
-                    onValueChange = { engineer = it },
-                    label = { Text(RoleLabels.nameLabel(role)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = engineerPhone,
-                    onValueChange = { engineerPhone = it },
-                    label = { Text(RoleLabels.phoneLabel(role)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Notes (e.g. Visitor access)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3
-                )
+            val formScrollState = rememberScrollState()
+            Box {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .padding(end = ScrollbarGutter)
+                        .verticalScroll(formScrollState)
+                ) {
+                    OutlinedTextField(
+                        value = id,
+                        onValueChange = {
+                            id = it
+                            errorMessage = null
+                        },
+                        label = { Text("Project Number (Optional)") },
+                        isError = errorMessage != null,
+                        supportingText = errorMessage?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Project Name") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = clientCompany,
+                        onValueChange = { clientCompany = it },
+                        label = { Text("Client Company") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = poc,
+                        onValueChange = { poc = it },
+                        label = { Text("Point of Contact (POC)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = phoneNumber,
+                        onValueChange = { phoneNumber = it },
+                        label = { Text("POC Phone Number") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
+                    )
+                    OutlinedTextField(
+                        value = engineer,
+                        onValueChange = { engineer = it },
+                        label = { Text(RoleLabels.nameLabel(role)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = engineerPhone,
+                        onValueChange = { engineerPhone = it },
+                        label = { Text(RoleLabels.phoneLabel(role)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
+                    )
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Notes (e.g. Visitor access)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3
+                    )
+                }
+                VerticalScrollbar(formScrollState)
             }
         },
         confirmButton = {

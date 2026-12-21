@@ -47,6 +47,7 @@ import coil.compose.AsyncImage
 import com.fearmikey.projectreporter.data.repository.AppTheme
 import com.fearmikey.projectreporter.data.repository.ColorSchemeOption
 import com.fearmikey.projectreporter.data.repository.FlashModeOption
+import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.previewColorScheme
 import com.fearmikey.projectreporter.ui.viewmodel.BackupUiState
 import com.fearmikey.projectreporter.ui.viewmodel.SettingsViewModel
@@ -137,208 +138,212 @@ fun SettingsScreen(
         }
     ) { padding ->
         val uriHandler = LocalUriHandler.current
+        val settingsScrollState = rememberScrollState()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                // Backup & Restore Section
-                Text(
-                    text = "Backup & Restore",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-                ListItem(
-                    headlineContent = { Text("Export Data Backup") },
-                    supportingContent = { Text("Save full backup archive (.zip) with projects, photos, notes, & settings") },
-                    leadingContent = { Icon(Icons.Default.Backup, contentDescription = null) },
-                    modifier = Modifier.clickable {
-                        val timestamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
-                        exportBackupLauncher.launch("ProjectReporter_Backup_$timestamp.zip")
-                    }
-                )
-                ListItem(
-                    headlineContent = { Text("Restore Data Backup") },
-                    supportingContent = { Text("Import projects, notes, photos, and settings from a backup file") },
-                    leadingContent = { Icon(Icons.Default.Restore, contentDescription = null) },
-                    modifier = Modifier.clickable { showConfirmRestoreDialog = true }
-                )
-                ListItem(
-                    headlineContent = { Text("External & Cloud Backup Options") },
-                    supportingContent = { Text("Google Drive, Seedvault, Nextcloud, and SD Card external backup guide") },
-                    leadingContent = { Icon(Icons.Default.CloudSync, contentDescription = null) },
-                    modifier = Modifier.clickable { showCloudBackupInfoDialog = true }
-                )
+            Box(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(settingsScrollState)
+                ) {
+                    // Backup & Restore Section
+                    Text(
+                        text = "Backup & Restore",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    ListItem(
+                        headlineContent = { Text("Export Data Backup") },
+                        supportingContent = { Text("Save full backup archive (.zip) with projects, photos, notes, & settings") },
+                        leadingContent = { Icon(Icons.Default.Backup, contentDescription = null) },
+                        modifier = Modifier.clickable {
+                            val timestamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                            exportBackupLauncher.launch("ProjectReporter_Backup_$timestamp.zip")
+                        }
+                    )
+                    ListItem(
+                        headlineContent = { Text("Restore Data Backup") },
+                        supportingContent = { Text("Import projects, notes, photos, and settings from a backup file") },
+                        leadingContent = { Icon(Icons.Default.Restore, contentDescription = null) },
+                        modifier = Modifier.clickable { showConfirmRestoreDialog = true }
+                    )
+                    ListItem(
+                        headlineContent = { Text("External & Cloud Backup Options") },
+                        supportingContent = { Text("Google Drive, Seedvault, Nextcloud, and SD Card external backup guide") },
+                        leadingContent = { Icon(Icons.Default.CloudSync, contentDescription = null) },
+                        modifier = Modifier.clickable { showCloudBackupInfoDialog = true }
+                    )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                // Appearance Section
-                Text(
-                    text = "Appearance",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-                ListItem(
-                    headlineContent = { Text("App Theme") },
-                    supportingContent = { Text(themeSettings.appTheme.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                    leadingContent = { Icon(Icons.Default.Palette, contentDescription = null) },
-                    modifier = Modifier.clickable { showThemeDialog = true }
-                )
-                val schemeName = themeSettings.colorSchemeOption.name.lowercase().replaceFirstChar { it.uppercase() }
-                val dynamicActive = themeSettings.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ListItem(
-                    headlineContent = { Text("Color Scheme") },
-                    supportingContent = {
-                        Text(
-                            when {
-                                themeSettings.logoPrimaryColor != null -> "$schemeName (accents from company logo)"
-                                dynamicActive -> "$schemeName (overridden by dynamic color)"
-                                else -> schemeName
+                    // Appearance Section
+                    Text(
+                        text = "Appearance",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    ListItem(
+                        headlineContent = { Text("App Theme") },
+                        supportingContent = { Text(themeSettings.appTheme.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                        leadingContent = { Icon(Icons.Default.Palette, contentDescription = null) },
+                        modifier = Modifier.clickable { showThemeDialog = true }
+                    )
+                    val schemeName = themeSettings.colorSchemeOption.name.lowercase().replaceFirstChar { it.uppercase() }
+                    val dynamicActive = themeSettings.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ListItem(
+                        headlineContent = { Text("Color Scheme") },
+                        supportingContent = {
+                            Text(
+                                when {
+                                    themeSettings.logoPrimaryColor != null -> "$schemeName (accents from company logo)"
+                                    dynamicActive -> "$schemeName (overridden by dynamic color)"
+                                    else -> schemeName
+                                }
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Default.ColorLens, contentDescription = null) },
+                        modifier = Modifier.clickable { showColorSchemeDialog = true }
+                    )
+                
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        ListItem(
+                            headlineContent = { Text("Use Dynamic Color") },
+                            supportingContent = { Text("Use colors from your system wallpaper") },
+                            trailingContent = {
+                                Switch(
+                                    checked = themeSettings.useDynamicColor,
+                                    onCheckedChange = { viewModel.setDynamicColor(it) }
+                                )
                             }
                         )
-                    },
-                    leadingContent = { Icon(Icons.Default.ColorLens, contentDescription = null) },
-                    modifier = Modifier.clickable { showColorSchemeDialog = true }
-                )
-                
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    }
+
                     ListItem(
-                        headlineContent = { Text("Use Dynamic Color") },
-                        supportingContent = { Text("Use colors from your system wallpaper") },
+                        headlineContent = { Text("High Contrast") },
+                        supportingContent = { Text("Stronger text and accent contrast (WCAG AAA) for bright sunlight or low vision") },
+                        leadingContent = { Icon(Icons.Default.Contrast, contentDescription = null) },
                         trailingContent = {
                             Switch(
-                                checked = themeSettings.useDynamicColor,
-                                onCheckedChange = { viewModel.setDynamicColor(it) }
+                                checked = themeSettings.highContrast,
+                                onCheckedChange = { viewModel.setHighContrast(it) }
                             )
                         }
                     )
-                }
 
-                ListItem(
-                    headlineContent = { Text("High Contrast") },
-                    supportingContent = { Text("Stronger text and accent contrast (WCAG AAA) for bright sunlight or low vision") },
-                    leadingContent = { Icon(Icons.Default.Contrast, contentDescription = null) },
-                    trailingContent = {
-                        Switch(
-                            checked = themeSettings.highContrast,
-                            onCheckedChange = { viewModel.setHighContrast(it) }
-                        )
-                    }
-                )
-
-                ListItem(
-                    headlineContent = { Text("AMOLED Mode") },
-                    supportingContent = { Text("Pure black background in dark mode") },
-                    trailingContent = {
-                        Switch(
-                            checked = themeSettings.amoledMode,
-                            onCheckedChange = { viewModel.setAmoledMode(it) }
-                        )
-                    }
-                )
-
-                ListItem(
-                    headlineContent = { Text("Company Logo & Colors") },
-                    supportingContent = {
-                        Text(if (themeSettings.companyLogoUri != null) "Logo set (Custom theme extracted)" else "Upload logo to auto-theme the app")
-                    },
-                    leadingContent = {
-                        if (themeSettings.companyLogoUri != null) {
-                            AsyncImage(
-                                model = themeSettings.companyLogoUri,
-                                contentDescription = "Company Logo",
-                                modifier = Modifier.size(36.dp).clip(MaterialTheme.shapes.small),
-                                contentScale = ContentScale.Fit
+                    ListItem(
+                        headlineContent = { Text("AMOLED Mode") },
+                        supportingContent = { Text("Pure black background in dark mode") },
+                        trailingContent = {
+                            Switch(
+                                checked = themeSettings.amoledMode,
+                                onCheckedChange = { viewModel.setAmoledMode(it) }
                             )
-                        } else {
-                            Icon(Icons.Default.Business, contentDescription = null)
                         }
-                    },
-                    trailingContent = {
-                        Row {
-                            IconButton(onClick = { logoPickerLauncher.launch("image/*") }) {
-                                Icon(Icons.Default.Upload, contentDescription = "Upload Logo")
-                            }
+                    )
+
+                    ListItem(
+                        headlineContent = { Text("Company Logo & Colors") },
+                        supportingContent = {
+                            Text(if (themeSettings.companyLogoUri != null) "Logo set (Custom theme extracted)" else "Upload logo to auto-theme the app")
+                        },
+                        leadingContent = {
                             if (themeSettings.companyLogoUri != null) {
-                                IconButton(onClick = { viewModel.updateCompanyLogo(null, null, null) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove Logo", tint = MaterialTheme.colorScheme.error)
+                                AsyncImage(
+                                    model = themeSettings.companyLogoUri,
+                                    contentDescription = "Company Logo",
+                                    modifier = Modifier.size(36.dp).clip(MaterialTheme.shapes.small),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Icon(Icons.Default.Business, contentDescription = null)
+                            }
+                        },
+                        trailingContent = {
+                            Row {
+                                IconButton(onClick = { logoPickerLauncher.launch("image/*") }) {
+                                    Icon(Icons.Default.Upload, contentDescription = "Upload Logo")
+                                }
+                                if (themeSettings.companyLogoUri != null) {
+                                    IconButton(onClick = { viewModel.updateCompanyLogo(null, null, null) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Remove Logo", tint = MaterialTheme.colorScheme.error)
+                                    }
                                 }
                             }
                         }
-                    }
-                )
+                    )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                // Photo Watermarks Section
-                Text(
-                    text = "Photo Watermarks",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-                ListItem(
-                    headlineContent = { Text("Timestamp Watermark") },
-                    supportingContent = { Text("Burn date and time onto captured photos") },
-                    trailingContent = {
-                        Switch(
-                            checked = themeSettings.watermarkTimestamp,
-                            onCheckedChange = { viewModel.setWatermarkTimestamp(it) }
-                        )
-                    }
-                )
-                ListItem(
-                    headlineContent = { Text("GPS Location Watermark") },
-                    supportingContent = { Text("Burn latitude & longitude coordinates onto photos") },
-                    trailingContent = {
-                        Switch(
-                            checked = themeSettings.watermarkGps,
-                            onCheckedChange = { viewModel.setWatermarkGps(it) }
-                        )
-                    }
-                )
-                ListItem(
-                    headlineContent = { Text("Project Details Watermark") },
-                    supportingContent = { Text("Burn project name onto captured photos") },
-                    trailingContent = {
-                        Switch(
-                            checked = themeSettings.watermarkProjectDetails,
-                            onCheckedChange = { viewModel.setWatermarkProjectDetails(it) }
-                        )
-                    }
-                )
+                    // Photo Watermarks Section
+                    Text(
+                        text = "Photo Watermarks",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    ListItem(
+                        headlineContent = { Text("Timestamp Watermark") },
+                        supportingContent = { Text("Burn date and time onto captured photos") },
+                        trailingContent = {
+                            Switch(
+                                checked = themeSettings.watermarkTimestamp,
+                                onCheckedChange = { viewModel.setWatermarkTimestamp(it) }
+                            )
+                        }
+                    )
+                    ListItem(
+                        headlineContent = { Text("GPS Location Watermark") },
+                        supportingContent = { Text("Burn latitude & longitude coordinates onto photos") },
+                        trailingContent = {
+                            Switch(
+                                checked = themeSettings.watermarkGps,
+                                onCheckedChange = { viewModel.setWatermarkGps(it) }
+                            )
+                        }
+                    )
+                    ListItem(
+                        headlineContent = { Text("Project Details Watermark") },
+                        supportingContent = { Text("Burn project name onto captured photos") },
+                        trailingContent = {
+                            Switch(
+                                checked = themeSettings.watermarkProjectDetails,
+                                onCheckedChange = { viewModel.setWatermarkProjectDetails(it) }
+                            )
+                        }
+                    )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                // General Section
-                Text(
-                    text = "General",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-                ListItem(
-                    headlineContent = { Text("Default Flash Mode") },
-                    supportingContent = { Text(themeSettings.defaultFlashMode.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                    leadingContent = { Icon(Icons.Default.FlashOn, contentDescription = null) },
-                    modifier = Modifier.clickable { showFlashModeDialog = true }
-                )
-                ListItem(
-                    headlineContent = { Text("Re-open Onboarding") },
-                    supportingContent = { Text("View introduction guide and update setup details") },
-                    leadingContent = { Icon(Icons.Default.School, contentDescription = null) },
-                    modifier = Modifier.clickable { onReopenOnboarding() }
-                )
+                    // General Section
+                    Text(
+                        text = "General",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    ListItem(
+                        headlineContent = { Text("Default Flash Mode") },
+                        supportingContent = { Text(themeSettings.defaultFlashMode.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                        leadingContent = { Icon(Icons.Default.FlashOn, contentDescription = null) },
+                        modifier = Modifier.clickable { showFlashModeDialog = true }
+                    )
+                    ListItem(
+                        headlineContent = { Text("Re-open Onboarding") },
+                        supportingContent = { Text("View introduction guide and update setup details") },
+                        leadingContent = { Icon(Icons.Default.School, contentDescription = null) },
+                        modifier = Modifier.clickable { onReopenOnboarding() }
+                    )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                }
+                VerticalScrollbar(settingsScrollState)
             }
 
             // App Metadata Footer

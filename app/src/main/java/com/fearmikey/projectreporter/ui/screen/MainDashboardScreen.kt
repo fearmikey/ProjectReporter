@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,6 +26,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import com.fearmikey.projectreporter.data.entity.ProjectEntity
 import com.fearmikey.projectreporter.ui.component.EditProjectDialog
+import com.fearmikey.projectreporter.ui.component.ScrollbarGutter
+import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.component.rememberAppHaptics
 import com.fearmikey.projectreporter.ui.theme.StatusBarContentFor
 import com.fearmikey.projectreporter.ui.viewmodel.MainViewModel
@@ -53,6 +56,7 @@ fun MainDashboardScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
     var projectToEdit by remember { mutableStateOf<ProjectEntity?>(null) }
+    val projectListState = rememberLazyListState()
 
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedProjectIds by remember { mutableStateOf(setOf<String>()) }
@@ -201,41 +205,47 @@ fun MainDashboardScreen(
                 onCreateClick = { showDialog = true }
             )
         } else {
-            LazyColumn(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(padding)
             ) {
-                items(projects, key = { it.projectId }) { project ->
-                    val isSelected = selectedProjectIds.contains(project.projectId)
-                    ProjectCard(
-                        project = project,
-                        role = profile?.role ?: "",
-                        isSelected = isSelected,
-                        isSelectionMode = isSelectionMode,
-                        onClick = {
-                            if (isSelectionMode) {
-                                selectedProjectIds = if (isSelected) selectedProjectIds - project.projectId else selectedProjectIds + project.projectId
-                                haptics.selectionToggled(!isSelected)
-                            } else {
-                                onProjectClick(project.projectId)
+                LazyColumn(
+                    state = projectListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(projects, key = { it.projectId }) { project ->
+                        val isSelected = selectedProjectIds.contains(project.projectId)
+                        ProjectCard(
+                            project = project,
+                            role = profile?.role ?: "",
+                            isSelected = isSelected,
+                            isSelectionMode = isSelectionMode,
+                            onClick = {
+                                if (isSelectionMode) {
+                                    selectedProjectIds = if (isSelected) selectedProjectIds - project.projectId else selectedProjectIds + project.projectId
+                                    haptics.selectionToggled(!isSelected)
+                                } else {
+                                    onProjectClick(project.projectId)
+                                }
+                            },
+                            onLongClick = {
+                                if (!isSelectionMode) {
+                                    isSelectionMode = true
+                                    selectedProjectIds = setOf(project.projectId)
+                                } else {
+                                    selectedProjectIds = if (isSelected) selectedProjectIds - project.projectId else selectedProjectIds + project.projectId
+                                }
+                            },
+                            onEditClick = {
+                                projectToEdit = project
                             }
-                        },
-                        onLongClick = {
-                            if (!isSelectionMode) {
-                                isSelectionMode = true
-                                selectedProjectIds = setOf(project.projectId)
-                            } else {
-                                selectedProjectIds = if (isSelected) selectedProjectIds - project.projectId else selectedProjectIds + project.projectId
-                            }
-                        },
-                        onEditClick = {
-                            projectToEdit = project
-                        }
-                    )
+                        )
+                    }
                 }
+                VerticalScrollbar(projectListState)
             }
         }
 
@@ -472,70 +482,79 @@ fun CreateProjectDialog(
         onDismissRequest = onDismiss,
         title = { Text("New Site Report") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = id,
-                    onValueChange = {
-                        id = it
-                        errorMessage = null
-                    },
-                    label = { Text("Project Number (Optional)") },
-                    isError = errorMessage != null,
-                    supportingText = errorMessage?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Project Name") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = clientCompany,
-                    onValueChange = { clientCompany = it },
-                    label = { Text("Client Company") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = poc,
-                    onValueChange = { poc = it },
-                    label = { Text("Point of Contact (POC)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = phoneNumber,
-                    onValueChange = { phoneNumber = it },
-                    label = { Text("POC Phone Number") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
-                )
-                OutlinedTextField(
-                    value = engineer,
-                    onValueChange = { engineer = it },
-                    label = { Text(RoleLabels.nameLabel(role)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = engineerPhone,
-                    onValueChange = { engineerPhone = it },
-                    label = { Text(RoleLabels.phoneLabel(role)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Notes (e.g. Visitor access)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3
-                )
+            val formScrollState = rememberScrollState()
+            Box {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .padding(end = ScrollbarGutter)
+                        .verticalScroll(formScrollState)
+                ) {
+                    OutlinedTextField(
+                        value = id,
+                        onValueChange = {
+                            id = it
+                            errorMessage = null
+                        },
+                        label = { Text("Project Number (Optional)") },
+                        isError = errorMessage != null,
+                        supportingText = errorMessage?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Project Name") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = clientCompany,
+                        onValueChange = { clientCompany = it },
+                        label = { Text("Client Company") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = poc,
+                        onValueChange = { poc = it },
+                        label = { Text("Point of Contact (POC)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = phoneNumber,
+                        onValueChange = { phoneNumber = it },
+                        label = { Text("POC Phone Number") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
+                    )
+                    OutlinedTextField(
+                        value = engineer,
+                        onValueChange = { engineer = it },
+                        label = { Text(RoleLabels.nameLabel(role)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = engineerPhone,
+                        onValueChange = { engineerPhone = it },
+                        label = { Text(RoleLabels.phoneLabel(role)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
+                    )
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Notes (e.g. Visitor access)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3
+                    )
+                }
+                VerticalScrollbar(formScrollState)
             }
         },
         confirmButton = {

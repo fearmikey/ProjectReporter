@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.viewmodel.MainViewModel
 import com.fearmikey.projectreporter.util.RoleLabels
 
@@ -238,96 +239,99 @@ fun SetupPage(
     onBuyCoffeeClick: () -> Unit
 ) {
     val scrollState = androidx.compose.foundation.rememberScrollState()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp)
-            .verticalScroll(scrollState),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.Person,
-            contentDescription = null,
-            modifier = Modifier.size(80.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = "Who are you?",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "Set your name and details to be used in reports.",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(32.dp))
-        OutlinedTextField(
-            value = role,
-            onValueChange = onRoleChange,
-            label = { Text("Role / Title") },
-            placeholder = { Text("e.g. Inspector, Technician, Engineer") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = name,
-            onValueChange = onNameChange,
-            label = { Text(RoleLabels.yourNameLabel(role)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = phone,
-            onValueChange = onPhoneChange,
-            label = { Text(RoleLabels.phoneLabel(role)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = company,
-            onValueChange = onCompanyChange,
-            label = { Text("Company") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-        Spacer(modifier = Modifier.height(32.dp))
-        Button(
-            onClick = onComplete,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = name.isNotBlank()
-        ) {
-            Text("Let's Go!")
-        }
-        
-        Spacer(modifier = Modifier.height(48.dp))
-        
-        // Buy me a coffee link
-        Card(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onBuyCoffeeClick() },
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                .fillMaxSize()
+                .padding(32.dp)
+                .verticalScroll(scrollState),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Icon(
+                imageVector = Icons.Default.Person,
+                contentDescription = null,
+                modifier = Modifier.size(80.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = "Who are you?",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Set your name and details to be used in reports.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(32.dp))
+            OutlinedTextField(
+                value = role,
+                onValueChange = onRoleChange,
+                label = { Text("Role / Title") },
+                placeholder = { Text("e.g. Inspector, Technician, Engineer") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = onNameChange,
+                label = { Text(RoleLabels.yourNameLabel(role)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedTextField(
+                value = phone,
+                onValueChange = onPhoneChange,
+                label = { Text(RoleLabels.phoneLabel(role)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedTextField(
+                value = company,
+                onValueChange = onCompanyChange,
+                label = { Text("Company") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Spacer(modifier = Modifier.height(32.dp))
+            Button(
+                onClick = onComplete,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = name.isNotBlank()
             ) {
-                Icon(Icons.Default.Coffee, contentDescription = "Coffee", tint = Color(0xFFFF813F))
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Support the Developer", fontWeight = FontWeight.Bold)
-                    Text("Buy me a coffee if you like the app!", style = MaterialTheme.typography.labelSmall)
+                Text("Let's Go!")
+            }
+        
+            Spacer(modifier = Modifier.height(48.dp))
+        
+            // Buy me a coffee link
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onBuyCoffeeClick() },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Coffee, contentDescription = "Coffee", tint = Color(0xFFFF813F))
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text("Support the Developer", fontWeight = FontWeight.Bold)
+                        Text("Buy me a coffee if you like the app!", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
+        VerticalScrollbar(scrollState, Modifier.padding(vertical = 32.dp))
     }
 }
