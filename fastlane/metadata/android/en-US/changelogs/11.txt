@@ -1,0 +1,4 @@
+- Import photos from the gallery into a report (one or several, no storage permission)
+- Share selected photos with other apps, or from the photo viewer
+- Save one or several photos to Pictures/ProjectReporter
+- New scroll bars on every screen: accurate, fade out after scrolling, drag to jump through long lists

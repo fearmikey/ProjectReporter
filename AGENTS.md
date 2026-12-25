@@ -34,7 +34,7 @@
 Releases are agent-run. The signed APK is built by `scripts/build-release.sh` exactly the way F-Droid builds it, so F-Droid can verify its own build against our APK (reproducible builds) and ship it with our signature.
 
 ### F-Droid status: RE-CHECK AT THE START OF EVERY RELEASE
-**Current state: B (MR open)** (opened 2026-11-25): [fdroid/fdroiddata!59135](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59135) "New app: ProjectReporter (com.fearmikey.projectreporter)". Not yet in fdroiddata `origin/master` and not on f-droid.org (API 404).
+**Current state: B (MR open)** (opened 2026-11-25): [fdroid/fdroiddata!59135](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/59135) "New app: ProjectReporter (com.fearmikey.projectreporter)". Not yet in fdroiddata `origin/master` and not on f-droid.org (API 404). Re-checked 2026-12-25 for 1.6.0: still open, `New App` label, no reviewer notes yet.
 * The MR is one commit on branch `com.fearmikey.projectreporter` (fork remote `fork` = `git@gitlab.com:fearmikey/fdroiddata.git`), from the worktree `~/fdroid/fdroiddata-projectreporter`. The 1.5.3 entry failed MR CI: F-Droid's CI has no NDK, so its native libraries differed, and `rewritemeta` formatting was also off. The MR (fork commit `dac9c78d7f`, pushed 2026-11-25) now has a single build entry for 1.5.4 (versionCode 10, commit `f5e1eaa23da326b591825265de7087a6b3181dc6`). **MR pipeline 3116557399 passed every job.** F-Droid's CI build reported "compared built binary to supplied reference binary successfully" with allowed signer `48ffd109…`. The MR is waiting for F-Droid reviewers. The MR description draft is in `~/fdroid/mr-projectreporter.md`.
 * For new releases while the MR is open, follow step 11 (B): replace the build entry, amend, and ask before `--force-with-lease`. Read reviewer notes first: `glab api projects/36528/merge_requests/59135/notes?sort=desc`.
 * Once merged, the state becomes C2/D. Then stop touching this branch; checkupdates picks up new tags.
@@ -79,7 +79,7 @@ In every merged state (C, C2, D):
   ```
 
 ### Trigger
-When the user says **"do a release"** or **"new release build"**, that approves committing, tagging, pushing `master` and the tag, running the script, and creating the GitHub release. It does **not** approve pushing anything to fdroiddata or GitLab (fork branches, MRs, comments).
+When the user says **"do a release"** or **"new release build"**, that approves committing, opening and merging the release PR, tagging, pushing the tag, running the script, and creating the GitHub release. It does **not** approve pushing anything to fdroiddata or GitLab (fork branches, MRs, comments).
 
 ### Steps
 1. Re-check the F-Droid state (above) and update the status section if it changed.
