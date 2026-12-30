@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -110,6 +111,9 @@ fun ReportPageSizeSetting(viewModel: ReportPageSizeViewModel = hiltViewModel()) 
  */
 @Composable
 fun BackupSavedDialog(projectCount: Int, onSend: () -> Unit, onDismiss: () -> Unit) {
+    // At large text sizes AlertDialog's button row drew the two-line Send button over Done,
+    // so the buttons are stacked explicitly then.
+    val stackButtons = LocalDensity.current.fontScale >= 1.5f
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Backup Saved") },
@@ -130,10 +134,17 @@ fun BackupSavedDialog(projectCount: Int, onSend: () -> Unit, onDismiss: () -> Un
             }
         },
         confirmButton = {
-            Button(onClick = onSend) { Text("Send to another app") }
+            if (stackButtons) {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onSend) { Text("Send to another app") }
+                    TextButton(onClick = onDismiss) { Text("Done") }
+                }
+            } else {
+                Button(onClick = onSend) { Text("Send to another app") }
+            }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+        dismissButton = if (stackButtons) null else {
+            { TextButton(onClick = onDismiss) { Text("Done") } }
         }
     )
 }
