@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" role="img" aria-label="ProjectReporter: walk the site, leave with the report">
+<title>ProjectReporter: walk the site, leave with the report</title>
+<defs>
+<clipPath id="card">
+<rect width="1200" height="340" rx="20"/>
+</clipPath>
+</defs>
+<g clip-path="url(#card)">
+<rect x="0" y="0" width="1200" height="340" rx="0" fill="#26323A" />
+<line x1="0.0" y1="0.0" x2="0.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="30.0" y1="0.0" x2="30.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="60.0" y1="0.0" x2="60.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="90.0" y1="0.0" x2="90.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="120.0" y1="0.0" x2="120.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="150.0" y1="0.0" x2="150.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="180.0" y1="0.0" x2="180.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="210.0" y1="0.0" x2="210.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="240.0" y1="0.0" x2="240.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="270.0" y1="0.0" x2="270.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="300.0" y1="0.0" x2="300.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="330.0" y1="0.0" x2="330.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="360.0" y1="0.0" x2="360.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="390.0" y1="0.0" x2="390.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="420.0" y1="0.0" x2="420.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="450.0" y1="0.0" x2="450.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="480.0" y1="0.0" x2="480.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="510.0" y1="0.0" x2="510.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="540.0" y1="0.0" x2="540.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="570.0" y1="0.0" x2="570.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="600.0" y1="0.0" x2="600.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="630.0" y1="0.0" x2="630.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="660.0" y1="0.0" x2="660.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="690.0" y1="0.0" x2="690.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="720.0" y1="0.0" x2="720.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="750.0" y1="0.0" x2="750.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="780.0" y1="0.0" x2="780.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="810.0" y1="0.0" x2="810.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="840.0" y1="0.0" x2="840.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="870.0" y1="0.0" x2="870.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="900.0" y1="0.0" x2="900.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="930.0" y1="0.0" x2="930.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="960.0" y1="0.0" x2="960.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="990.0" y1="0.0" x2="990.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="1020.0" y1="0.0" x2="1020.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="1050.0" y1="0.0" x2="1050.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="1080.0" y1="0.0" x2="1080.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="1110.0" y1="0.0" x2="1110.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="1140.0" y1="0.0" x2="1140.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="1170.0" y1="0.0" x2="1170.0" y2="340.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="0.0" x2="1200.0" y2="0.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="0.0" y1="30.0" x2="1200.0" y2="30.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="60.0" x2="1200.0" y2="60.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="90.0" x2="1200.0" y2="90.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="120.0" x2="1200.0" y2="120.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="150.0" x2="1200.0" y2="150.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="0.0" y1="180.0" x2="1200.0" y2="180.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="210.0" x2="1200.0" y2="210.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="240.0" x2="1200.0" y2="240.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="270.0" x2="1200.0" y2="270.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<line x1="0.0" y1="300.0" x2="1200.0" y2="300.0" stroke="#8FB4CC" stroke-width="1" opacity="0.13"/>
+<line x1="0.0" y1="330.0" x2="1200.0" y2="330.0" stroke="#8FB4CC" stroke-width="1" opacity="0.05"/>
+<rect x="0" y="318" width="1200" height="22" rx="0" fill="#E67E22" />
+<path d="M-30,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M26,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M82,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M138,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M194,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M250,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M306,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M362,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M418,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M474,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M530,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M586,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M642,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M698,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M754,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M810,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M866,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M922,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M978,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M1034,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M1090,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M1146,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M1202,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<text x="70" y="74" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#F39C4A" text-anchor="start" letter-spacing="4" >SITE VISIT</text>
+<text x="68" y="140" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="64" font-weight="700" fill="#fff" text-anchor="start" letter-spacing="-1" >ProjectReporter</text>
+<text x="70" y="182" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="24" font-weight="400" fill="#D5E2EA" text-anchor="start" letter-spacing="0" >Walk the site. Leave with the report.</text>
+<circle cx="85.0" cy="242.0" r="15" fill="#E67E22" />
+<text x="85" y="248" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#1B2329" text-anchor="middle" letter-spacing="0" >1</text>
+<text x="110" y="248" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="18" font-weight="600" fill="#fff" text-anchor="start" letter-spacing="0" >Photos</text>
+<circle cx="235.0" cy="242.0" r="15" fill="#E67E22" />
+<text x="235" y="248" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#1B2329" text-anchor="middle" letter-spacing="0" >2</text>
+<text x="260" y="248" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="18" font-weight="600" fill="#fff" text-anchor="start" letter-spacing="0" >Notes</text>
+<circle cx="373.0" cy="242.0" r="15" fill="#E67E22" />
+<text x="373" y="248" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#1B2329" text-anchor="middle" letter-spacing="0" >3</text>
+<text x="398" y="248" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="18" font-weight="600" fill="#fff" text-anchor="start" letter-spacing="0" >PDF or Word</text>
+<g transform="rotate(3 940 170)">
+<rect x="790" y="26" width="300" height="340" rx="6" fill="#FAFBFC" />
+<rect x="790" y="26" width="300" height="50" rx="6" fill="#2C3E50" />
+<text x="808" y="58" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="start" letter-spacing="0.5" >SITE SERVICE REPORT</text>
+<text x="808" y="100" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="12" font-weight="600" fill="#6B7B88" text-anchor="start" letter-spacing="0" >Project</text>
+<rect x="908" y="92" width="118" height="7" rx="3" fill="#AAB8C2" />
+<text x="808" y="121" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="12" font-weight="600" fill="#6B7B88" text-anchor="start" letter-spacing="0" >Visit date</text>
+<rect x="908" y="113" width="84" height="7" rx="3" fill="#AAB8C2" />
+<text x="808" y="142" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,'Noto Sans',sans-serif" font-size="12" font-weight="600" fill="#6B7B88" text-anchor="start" letter-spacing="0" >Prepared by</text>
+<rect x="908" y="134" width="100" height="7" rx="3" fill="#AAB8C2" />
+<rect x="808" y="162" width="128" height="88" rx="4" fill="#BFD9EA" />
+<path d="M808,250 l38,-46 l26,28 l20,-18 l44,36 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<circle cx="908.0" cy="184.0" r="10" fill="#E67E22" />
+<rect x="944" y="162" width="128" height="88" rx="4" fill="#F3D9BF" />
+<path d="M960,250 v-52 h20 v52 M994,250 v-70 h20 v70 M1028,250 v-40 h20 v40" stroke="#2C3E50" stroke-width="4" fill="none" />
+<line x1="952.0" y1="180.0" x2="1066.0" y2="180.0" stroke="#E67E22" stroke-width="4" />
+<rect x="808" y="261" width="13" height="13" rx="3" fill="#16A085" stroke="#16A085" stroke-width="2"/>
+<path d="M811,267 l3,4 l5,-7" stroke="#fff" stroke-width="2" fill="none" />
+<rect x="832" y="264" width="150" height="7" rx="3" fill="#AAB8C2" />
+<rect x="808" y="282" width="13" height="13" rx="3" fill="#16A085" stroke="#16A085" stroke-width="2"/>
+<path d="M811,288 l3,4 l5,-7" stroke="#fff" stroke-width="2" fill="none" />
+<rect x="832" y="285" width="176" height="7" rx="3" fill="#AAB8C2" />
+<rect x="808" y="303" width="13" height="13" rx="3" fill="none" stroke="#16A085" stroke-width="2"/>
+<rect x="832" y="306" width="120" height="7" rx="3" fill="#AAB8C2" />
+</g>
+<rect x="0" y="318" width="1200" height="22" rx="0" fill="#E67E22" />
+<path d="M-30,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M26,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M82,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M138,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M194,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M250,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M306,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M362,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M418,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M474,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M530,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M586,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M642,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M698,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M754,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M810,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M866,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M922,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M978,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M1034,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M1090,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M1146,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+<path d="M1202,340 l22,-22 h28 l-22,22 z" stroke="none" stroke-width="2" fill="#1B2329" />
+</g>
+</svg>

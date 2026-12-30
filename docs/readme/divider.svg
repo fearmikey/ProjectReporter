@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 12" role="img" aria-label="Hazard tape">
+<title>Hazard tape</title>
+<defs>
+<clipPath id="card">
+<rect width="1200" height="12" rx="0"/>
+</clipPath>
+</defs>
+<g clip-path="url(#card)">
+<rect x="0" y="0" width="1200" height="12" rx="0" fill="#E67E22" />
+<path d="M-20,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M20,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M60,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M100,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M140,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M180,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M220,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M260,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M300,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M340,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M380,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M420,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M460,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M500,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M540,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M580,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M620,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M660,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M700,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M740,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M780,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M820,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M860,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M900,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M940,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M980,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M1020,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M1060,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M1100,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M1140,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+<path d="M1180,12 l12,-12 h20 l-12,12 z" stroke="none" stroke-width="2" fill="#2C3E50" />
+</g>
+</svg>
