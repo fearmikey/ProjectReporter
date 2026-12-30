@@ -10,7 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -43,10 +42,12 @@ import com.fearmikey.projectreporter.data.model.ExportFormat
 import com.fearmikey.projectreporter.data.model.ExportOptions
 import com.fearmikey.projectreporter.ui.component.CameraPreview
 import com.fearmikey.projectreporter.ui.component.EditProjectDialog
+import com.fearmikey.projectreporter.ui.component.ExportSnackbarVisuals
 import com.fearmikey.projectreporter.ui.component.NoteEditorDialog
 import com.fearmikey.projectreporter.ui.component.NoteFormatter
 import com.fearmikey.projectreporter.ui.component.rememberAppHaptics
 import com.fearmikey.projectreporter.ui.component.PhotoDetailDialog
+import com.fearmikey.projectreporter.ui.component.ReportScreenSnackbar
 import com.fearmikey.projectreporter.ui.component.ScrollbarMath
 import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.StatusBarContentFor
@@ -140,13 +141,18 @@ fun ReportDetailScreen(
 
     LaunchedEffect(Unit) {
         viewModel.pdfExportResult.collect { result ->
-            // Let the NotificationService handle the notification now
-            // But we can optionally show an error Toast if it fails
+            // Success is confirmed by the Share / Open snackbar below (and the notification).
             if (result.isFailure) {
                 Toast.makeText(context, "Export failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-            } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-                // Notification can't be shown, so confirm the export another way.
-                Toast.makeText(context, "Report saved to your Downloads folder", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.exportedReports.collect { report ->
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(ExportSnackbarVisuals(report))
             }
         }
     }
@@ -210,7 +216,7 @@ fun ReportDetailScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = { SnackbarHost(snackbarHostState) { data -> ReportScreenSnackbar(data) } },
             topBar = {
                 TopAppBar(
                     title = {

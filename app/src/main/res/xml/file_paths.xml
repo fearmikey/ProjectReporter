@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the temporary share copies are exposed; the app's photos and backups stay private. -->
+<!-- Only the temporary share copies are exposed; the app's photos and database stay private.
+     A backup copy lands here only when the user taps "Send to another app". -->
 <paths>
     <cache-path name="shared_photos" path="shared_photos/" />
+    <!-- Copy of a just-saved data backup, for "Send to another app" (replaced on every send). -->
+    <cache-path name="shared_backup" path="shared_backup/" />
 </paths>

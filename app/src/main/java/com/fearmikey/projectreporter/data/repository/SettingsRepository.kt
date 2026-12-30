@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import com.fearmikey.projectreporter.util.ReportPageSize
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -95,6 +97,19 @@ class SettingsRepository @Inject constructor(
     }
 
     val appTheme: Flow<AppTheme> = themeSettings.map { it.appTheme }
+
+    private val reportPageSizeKey = stringPreferencesKey("report_page_size")
+
+    /** Paper size for PDF/Word exports; until the user picks one it follows the device region. */
+    val reportPageSize: Flow<ReportPageSize> = context.dataStore.data.map { preferences ->
+        ReportPageSize.fromStored(preferences[reportPageSizeKey], ReportPageSize.defaultFor(Locale.getDefault()))
+    }
+
+    suspend fun setReportPageSize(size: ReportPageSize) {
+        context.dataStore.edit { preferences ->
+            preferences[reportPageSizeKey] = size.name
+        }
+    }
 
     suspend fun setAppTheme(theme: AppTheme) {
         context.dataStore.edit { preferences ->
