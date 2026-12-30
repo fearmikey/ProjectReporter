@@ -55,7 +55,9 @@
         },
         "repositories": {
           "ReportRepository": "app/src/main/java/com/fearmikey/projectreporter/data/repository/ReportRepository.kt",
-          "SettingsRepository": "app/src/main/java/com/fearmikey/projectreporter/data/repository/SettingsRepository.kt"
+          "PhotoFileStore": "app/src/main/java/com/fearmikey/projectreporter/data/repository/PhotoFileStore.kt (deletes a photo row's file once the row is gone for good; only files inside the app's own storage)",
+          "SettingsRepository": "app/src/main/java/com/fearmikey/projectreporter/data/repository/SettingsRepository.kt",
+          "NoteDraftStore": "app/src/main/java/com/fearmikey/projectreporter/data/repository/NoteDraftStore.kt (open note editor text in SharedPreferences, restored after the app is killed; pure rules in NoteDrafts)"
         }
       },
       "di": {
@@ -86,6 +88,7 @@
           "NoteEditorDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteEditorDialog.kt",
           "NoteEditingControls": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteEditingControls.kt",
           "NoteFormatter": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteFormatter.kt",
+          "GpsWatermarkRow": "app/src/main/java/com/fearmikey/projectreporter/ui/component/GpsWatermarkRow.kt (Settings GPS watermark switch: requests location, explains, offers App settings)",
           "PhotoDetailDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt",
           "EditProjectDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/EditProjectDialog.kt",
           "ExportResultSnackbar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportResultSnackbar.kt",
@@ -108,8 +111,12 @@
         "WordNoteWriter": "app/src/main/java/com/fearmikey/projectreporter/util/WordNoteWriter.kt",
         "ExportedReport": "app/src/main/java/com/fearmikey/projectreporter/util/ExportedReport.kt",
         "BackupService": "app/src/main/java/com/fearmikey/projectreporter/util/BackupService.kt",
+        "BackupMerge": "app/src/main/java/com/fearmikey/projectreporter/util/BackupMerge.kt (pure restore merge rules: add missing only, never replace/delete)",
+        "BackupMessages": "app/src/main/java/com/fearmikey/projectreporter/util/BackupMessages.kt (BackupImportResult, NotABackupException, restore summary/error texts)",
+        "CompanyLogo": "app/src/main/java/com/fearmikey/projectreporter/util/CompanyLogo.kt (logo file + versioned ?v= uri so cached thumbnails refresh)",
         "BackupShare": "app/src/main/java/com/fearmikey/projectreporter/util/BackupShare.kt",
         "PhotoWatermark": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoWatermark.kt",
+        "LocationAccess": "app/src/main/java/com/fearmikey/projectreporter/util/LocationAccess.kt (location permission check, denial -> ask again / App settings)",
         "PhotoGalleryService": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryService.kt",
         "PhotoGalleryFiles": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryFiles.kt",
         "PhotoShareService": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoShareService.kt",
@@ -121,8 +128,15 @@
       "unit_tests": {
         "NoteFormatterTest": "app/src/test/java/com/fearmikey/projectreporter/ui/component/NoteFormatterTest.kt",
         "BackupServiceTest": "app/src/test/java/com/fearmikey/projectreporter/util/BackupServiceTest.kt",
+        "BackupMergeTest": "app/src/test/java/com/fearmikey/projectreporter/util/BackupMergeTest.kt",
+        "BackupMessagesTest": "app/src/test/java/com/fearmikey/projectreporter/util/BackupMessagesTest.kt",
         "PhotoGalleryFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoGalleryFilesTest.kt",
-        "PhotoShareFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoShareFilesTest.kt"
+        "PhotoShareFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoShareFilesTest.kt",
+        "DataRulesTest": "app/src/test/java/com/fearmikey/projectreporter/data/repository/DataRulesTest.kt (PhotoFiles paths, NoteDrafts, photo time label)"
+      },
+      "instrumented_tests": {
+        "BackupRestoreRoundTripTest": "app/src/androidTest/java/com/fearmikey/projectreporter/BackupRestoreRoundTripTest.kt (backup -> add photo+note -> restore on real Room + files; photo file deletion paths)",
+        "ReportDatabaseMigrationTest": "app/src/androidTest/java/com/fearmikey/projectreporter/ReportDatabaseMigrationTest.kt (Room 6 -> 7)"
       }
     }
   },
@@ -147,7 +161,7 @@
       ]
     },
     "photo_capture_and_watermarking": {
-      "description": "Capture photos via CameraX, stamp location/time watermarks, attach to projects, inspect photo details, and soft delete. CameraX must stay at 1.5.2 or newer: older versions fail bindToLifecycle() on Android 17 cameras listing the SMPTE 2094-50 dynamic range profile (8192).",
+      "description": "Capture photos via CameraX, stamp location/time watermarks, attach to projects, inspect photo details, and soft delete. A camera photo's time is the shutter press (the camera file name <millis>.jpg, else EXIF), not the save after review. The GPS watermark is only passed to the camera when location is granted. CameraX must stay at 1.5.2 or newer: older versions fail bindToLifecycle() on Android 17 cameras listing the SMPTE 2094-50 dynamic range profile (8192).",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraPreview.kt",
@@ -168,7 +182,7 @@
       ]
     },
     "photo_gallery_import_export": {
-      "description": "Import photos from the device gallery via the system photo picker (no storage permission; copied into app storage, EXIF capture time kept, not watermarked) and save individual photos to Pictures/ProjectReporter via MediaStore (no permission on API 29+).",
+      "description": "Import photos from the device gallery via the system photo picker (no storage permission; copied into app storage, capture time from EXIF, else the picker's DATE_TAKEN / modified date, else the import time with PhotoEntity.captureTimeUnknown=true, shown as \"Imported <time>\" (Room v7), not watermarked) and save individual photos to Pictures/ProjectReporter via MediaStore (no permission on API 29+).",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt (import FAB, PickMultipleVisualMedia launcher, result toasts)",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt (\"Save to gallery\" menu item)"
@@ -199,7 +213,7 @@
       ]
     },
     "note_management_and_rich_formatting": {
-      "description": "Add, edit, format (bold, italic, list items, headers), reorder, and soft delete notes for project reports.",
+      "description": "Add, edit, format (bold, italic, list items, headers), reorder, and soft delete notes for project reports. The open editor's text autosaves to NoteDraftStore on every change; after the app is closed or killed, ReportDetailScreen reopens it (ReportViewModel.draftToRestore) and the editor says \"Draft restored\".",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteEditorDialog.kt",
@@ -210,7 +224,8 @@
         "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/ReportViewModel.kt"
       ],
       "repository": [
-        "app/src/main/java/com/fearmikey/projectreporter/data/repository/ReportRepository.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/data/repository/ReportRepository.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/data/repository/NoteDraftStore.kt"
       ],
       "dao": [
         "app/src/main/java/com/fearmikey/projectreporter/data/dao/ReportDao.kt"
@@ -246,7 +261,7 @@
       ]
     },
     "recycle_bin": {
-      "description": "View, restore, or permanently delete soft-deleted items (photos, notes, projects).",
+      "description": "View, restore, or permanently delete soft-deleted items (photos, notes, projects). Permanent delete, Empty Bin, the 30-day purge and deleting a project for good also delete the photo files (ReportRepositoryImpl -> PhotoFileStore), unless another row still uses the file.",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/RecycleBinScreen.kt"
       ],
@@ -254,16 +269,18 @@
         "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/RecycleBinViewModel.kt"
       ],
       "repository": [
-        "app/src/main/java/com/fearmikey/projectreporter/data/repository/ReportRepository.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/data/repository/ReportRepository.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/data/repository/PhotoFileStore.kt"
       ],
       "dao": [
         "app/src/main/java/com/fearmikey/projectreporter/data/dao/ReportDao.kt"
       ]
     },
     "settings_branding_and_theme": {
-      "description": "Manage application theme (Dark/Light/System), high contrast colors, company branding (logo, primary color, header text).",
+      "description": "Manage application theme (Dark/Light/System), high contrast colors, company branding (logo, primary color, header text). The GPS watermark switch (GpsWatermarkRow) requests location before turning on. The logo uri carries ?v=<mtime> (CompanyLogo) so the thumbnail reloads after the logo is replaced.",
       "ui": [
-        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/GpsWatermarkRow.kt"
       ],
       "viewmodel": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/SettingsViewModel.kt"
@@ -292,7 +309,7 @@
       ]
     },
     "backup_and_restore": {
-      "description": "Export entire database and photos to ZIP archive, or restore state from backup file. After an export, the Backup Saved dialog (ExportSettings.BackupSavedDialog) offers \"Send to another app\": BackupShare copies the zip to cache/shared_backup (FileProvider path in res/xml/file_paths.xml) and opens the share sheet.",
+      "description": "Export entire database and photos to ZIP archive, or restore from a backup by MERGING: only reports/photos/notes missing on the phone are added (existing projects are never REPLACEd, which would cascade-delete their photos/notes), photos already present are matched by project + capture time + id/file size and not copied again, rows are added in one DAO transaction (applyRestore), app settings are not touched, the logo is restored only when none is set, blank profile fields are filled. The restore picker offers zip only; a non-backup file raises NotABackupException with a plain message. After an export, the Backup Saved dialog (ExportSettings.BackupSavedDialog) offers \"Send to another app\": BackupShare copies the zip to cache/shared_backup (FileProvider path in res/xml/file_paths.xml) and opens the share sheet.",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportSettings.kt"
@@ -303,6 +320,8 @@
       "services": [
         "app/src/main/java/com/fearmikey/projectreporter/util/BackupService.kt",
         "app/src/main/java/com/fearmikey/projectreporter/data/repository/ReportRepository.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/BackupMerge.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/BackupMessages.kt",
         "app/src/main/java/com/fearmikey/projectreporter/util/BackupShare.kt",
         "app/src/main/res/xml/file_paths.xml"
       ]

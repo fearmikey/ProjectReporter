@@ -15,7 +15,7 @@ import com.fearmikey.projectreporter.data.entity.ProjectEntity
         NoteEntity::class,
         ProfileEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class ReportDatabase : RoomDatabase() {
@@ -43,5 +43,14 @@ abstract class ReportDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE profile ADD COLUMN engineerPhone TEXT NOT NULL DEFAULT ''")
             }
         }
+
+        /** Marks imported photos whose capture time isn't known (labeled "Imported" instead of "Captured"). */
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE photos ADD COLUMN captureTimeUnknown INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
     }
 }

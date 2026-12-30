@@ -130,7 +130,7 @@ fun PhotoDetailDialog(
         Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
             Column(modifier = Modifier.fillMaxSize()) {
                 PhotoTopBar(
-                    timestamp = photo.timestampOverlay,
+                    timestamp = photo.timeLabel,
                     isEditing = isEditing,
                     editor = editor,
                     hasNote = photo.annotation.isNotBlank(),
@@ -252,7 +252,7 @@ private fun PhotoTopBar(
             )
             if (timestamp.isNotBlank()) {
                 Text(
-                    "Captured $timestamp",
+                    timestamp, // "Captured …", or "Imported …" when the capture time is unknown
                     color = Color.White.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,

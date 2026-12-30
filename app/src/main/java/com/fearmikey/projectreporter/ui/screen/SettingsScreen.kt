@@ -51,14 +51,16 @@ import com.fearmikey.projectreporter.data.repository.AppTheme
 import com.fearmikey.projectreporter.data.repository.ColorSchemeOption
 import com.fearmikey.projectreporter.data.repository.FlashModeOption
 import com.fearmikey.projectreporter.ui.component.BackupSavedDialog
+import com.fearmikey.projectreporter.ui.component.GpsWatermarkRow
 import com.fearmikey.projectreporter.ui.component.ReportPageSizeSetting
 import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.previewColorScheme
 import com.fearmikey.projectreporter.ui.viewmodel.BackupUiState
 import com.fearmikey.projectreporter.ui.viewmodel.SettingsViewModel
+import com.fearmikey.projectreporter.util.BackupMessages
 import com.fearmikey.projectreporter.util.BackupShare
+import com.fearmikey.projectreporter.util.CompanyLogo
 import com.fearmikey.projectreporter.util.RoleLabels
-import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -102,13 +104,13 @@ fun SettingsScreen(
                         palette.getDarkVibrantColor(palette.getLightMutedColor(primaryColor))
                     )
 
-                    val logoFile = File(context.filesDir, "company_logo.png")
+                    val logoFile = CompanyLogo.file(context)
                     val outStream = FileOutputStream(logoFile)
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, outStream)
                     outStream.close()
 
-                    val savedUri = Uri.fromFile(logoFile).toString()
-                    viewModel.updateCompanyLogo(savedUri, primaryColor, secondaryColor)
+                    // Versioned uri: the row thumbnail and home screen reload the new logo.
+                    viewModel.updateCompanyLogo(CompanyLogo.versionedUri(logoFile), primaryColor, secondaryColor)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -180,7 +182,7 @@ fun SettingsScreen(
                     )
                     ListItem(
                         headlineContent = { Text("Restore Data Backup") },
-                        supportingContent = { Text("Import projects, notes, photos, and settings from a backup file") },
+                        supportingContent = { Text("Add reports, photos and notes from a backup (.zip) that aren't on this phone") },
                         leadingContent = { Icon(Icons.Default.Restore, contentDescription = null) },
                         modifier = Modifier.clickable { showConfirmRestoreDialog = true }
                     )
@@ -309,15 +311,10 @@ fun SettingsScreen(
                             )
                         }
                     )
-                    ListItem(
-                        headlineContent = { Text("GPS Location Watermark") },
-                        supportingContent = { Text("Burn latitude & longitude coordinates onto photos") },
-                        trailingContent = {
-                            Switch(
-                                checked = themeSettings.watermarkGps,
-                                onCheckedChange = { viewModel.setWatermarkGps(it) }
-                            )
-                        }
+                    // Asks for location before turning on (and explains / offers App settings if denied).
+                    GpsWatermarkRow(
+                        enabled = themeSettings.watermarkGps,
+                        onEnabledChange = { viewModel.setWatermarkGps(it) }
                     )
                     ListItem(
                         headlineContent = { Text("Project Details Watermark") },
@@ -393,13 +390,13 @@ fun SettingsScreen(
                 onDismissRequest = { showConfirmRestoreDialog = false },
                 title = { Text("Restore Backup?") },
                 text = {
-                    Text("Restoring a backup will import all projects, photos, notes, your profile, and preferences from the selected backup file. Existing data will be preserved and merged.")
+                    Text("Adds the reports, photos and notes from the backup that aren't on this phone. Nothing on this phone is overwritten or deleted, and your current settings are kept.")
                 },
                 confirmButton = {
                     Button(onClick = {
                         showConfirmRestoreDialog = false
                         importBackupLauncher.launch(
-                            arrayOf("application/zip", "application/x-zip-compressed", "application/json", "*/*")
+                            arrayOf("application/zip", "application/x-zip-compressed", "application/x-zip")
                         )
                     }) {
                         Text("Select Backup File")
@@ -492,7 +489,7 @@ fun SettingsScreen(
                     onDismissRequest = { viewModel.resetBackupUiState() },
                     title = { Text("Backup Restored") },
                     text = {
-                        Text("Successfully restored ${state.result.projectsCount} project(s), ${state.result.photosCount} photo(s), and ${state.result.notesCount} note(s).")
+                        Text(BackupMessages.restoreSummary(state.result))
                     },
                     confirmButton = {
                         Button(onClick = { viewModel.resetBackupUiState() }) {

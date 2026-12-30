@@ -53,6 +53,7 @@ import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.StatusBarContentFor
 import com.fearmikey.projectreporter.ui.viewmodel.ReportViewModel
 import com.fearmikey.projectreporter.ui.viewmodel.SettingsViewModel
+import com.fearmikey.projectreporter.util.LocationAccess
 import com.fearmikey.projectreporter.util.PhotoShareFiles
 import java.io.File
 import java.text.SimpleDateFormat
@@ -467,7 +468,8 @@ fun ReportDetailScreen(
                     onClose = { showCamera = false },
                     defaultFlashMode = themeSettings.defaultFlashMode,
                     watermarkTimestamp = themeSettings.watermarkTimestamp,
-                    watermarkGps = themeSettings.watermarkGps,
+                    // No location access: leave GPS off instead of printing "Location unavailable".
+                    watermarkGps = themeSettings.watermarkGps && LocationAccess.isGranted(context),
                     watermarkProjectDetails = themeSettings.watermarkProjectDetails,
                     projectName = project?.projectName ?: ""
                 )
@@ -475,15 +477,34 @@ fun ReportDetailScreen(
         }
     }
 
+    // A note draft left by a closed or killed app: reopen it once (says "Draft restored").
+    val draftToRestore by viewModel.draftToRestore.collectAsStateWithLifecycle()
+    var restoredDraftText by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(draftToRestore) {
+        val draft = draftToRestore
+        // hasNoteDraft() reads the store itself: a late emission after Save must not reopen it.
+        if (draft != null && !showNoteDialog && viewModel.hasNoteDraft()) {
+            noteToEdit = draft.note
+            restoredDraftText = draft.content
+            showNoteDialog = true
+        }
+    }
+
     if (showNoteDialog) {
         val editingNote = noteToEdit
         val closeNoteDialog = {
+            viewModel.clearNoteDraft()
             showNoteDialog = false
             noteToEdit = null
+            restoredDraftText = null
         }
         NoteEditorDialog(
             initialContent = editingNote?.content ?: "",
             createdAt = editingNote?.timestamp,
+            restoredDraft = restoredDraftText,
+            onDraftChange = { text ->
+                viewModel.saveNoteDraft(editingNote?.noteId, text, editingNote?.content ?: "")
+            },
             onDismiss = closeNoteDialog,
             onSave = { content ->
                 if (editingNote != null) {
