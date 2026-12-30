@@ -45,6 +45,7 @@ object BackupShare {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "application/zip"
                 putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TITLE, target.name)
                 putExtra(Intent.EXTRA_SUBJECT, target.nameWithoutExtension)
                 clipData = ClipData.newRawUri(target.name, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

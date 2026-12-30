@@ -50,6 +50,24 @@ object ReportExportRules {
     fun photosInReportOrder(photos: List<PhotoEntity>): List<PhotoEntity> =
         photos.sortedWith(compareBy<PhotoEntity>({ it.timestamp }, { it.photoId }))
 
+    /**
+     * Time caption next to a photo in an exported report: "Captured <time>", or
+     * "Imported <time>" when the real capture time isn't known ([PhotoEntity.timeLabel], the
+     * viewer's wording). Empty when timestamps are turned off or the photo has none.
+     */
+    fun photoTimeCaption(photo: PhotoEntity, includeTimestamp: Boolean): String =
+        if (includeTimestamp) photo.timeLabel else ""
+
+    /**
+     * Shorter caption for narrow PDF grid cells: the bare time for a known capture time, but
+     * still "Imported <time>" when it isn't known, so an import time never reads as a capture time.
+     */
+    fun compactPhotoTimeCaption(photo: PhotoEntity, includeTimestamp: Boolean): String = when {
+        !includeTimestamp || photo.timestampOverlay.isBlank() -> ""
+        photo.captureTimeUnknown -> photo.timeLabel
+        else -> photo.timestampOverlay
+    }
+
     /** Notes in report order: oldest first, ties by id. */
     fun notesInReportOrder(notes: List<NoteEntity>): List<NoteEntity> =
         notes.sortedWith(compareBy<NoteEntity>({ it.timestamp }, { it.noteId }))

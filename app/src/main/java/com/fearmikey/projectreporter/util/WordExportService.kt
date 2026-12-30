@@ -181,8 +181,10 @@ class WordExportService @Inject constructor(
                         firstParagraph(cell).apply {
                             spacingAfter = 80
                             addRun(this, "Photo ${index + 1}", 10, bold = true, color = brandHex)
-                            if (options.includeTimestamp && photo.timestampOverlay.isNotBlank()) {
-                                addRun(this, "    Captured ${photo.timestampOverlay}", 8, color = TEXT_MUTED)
+                            // "Captured …", or "Imported …" when the capture time isn't known.
+                            val caption = ReportExportRules.photoTimeCaption(photo, options.includeTimestamp)
+                            if (caption.isNotEmpty()) {
+                                addRun(this, "    $caption", 8, color = TEXT_MUTED)
                             }
                         }
 

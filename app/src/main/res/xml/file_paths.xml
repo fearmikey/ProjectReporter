@@ -5,4 +5,7 @@
     <cache-path name="shared_photos" path="shared_photos/" />
     <!-- Copy of a just-saved data backup, for "Send to another app" (replaced on every send). -->
     <cache-path name="shared_backup" path="shared_backup/" />
+    <!-- Copy of an exported report for the snackbar's Share, so other apps see its file name
+         (the Downloads entry's MediaStore uri only ends in a number). Replaced on every share. -->
+    <cache-path name="shared_report" path="shared_report/" />
 </paths>

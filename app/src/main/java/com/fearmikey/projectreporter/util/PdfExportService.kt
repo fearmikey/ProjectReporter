@@ -384,7 +384,8 @@ class PdfExportService @Inject constructor(
                 layout.ensure(cardH)
                 val top = layout.y
                 val label = "Photo $number"
-                val timestamp = if (options.includeTimestamp) photo.timestampOverlay else null
+                // "Captured …", or "Imported …" when the capture time isn't known.
+                val timestamp = ReportExportRules.photoTimeCaption(photo, options.includeTimestamp).ifEmpty { null }
 
                 layout.add { c ->
                     val card = RectF(MARGIN, top, PAGE_W - MARGIN, top + cardH)
@@ -397,7 +398,7 @@ class PdfExportService @Inject constructor(
 
                     var yy = imgArea.bottom + 8f + 12f
                     c.drawText(label, imgArea.left, yy, captionPaint)
-                    timestamp?.let { drawRight(c, "Captured $it", imgArea.right, yy, tsPaint) }
+                    timestamp?.let { drawRight(c, it, imgArea.right, yy, tsPaint) }
                     yy += captionH - 12f + 12f
                     for (line in annLines) {
                         c.drawText(line, imgArea.left, yy, annPaint)
@@ -450,7 +451,7 @@ class PdfExportService @Inject constructor(
                         if (photo.annotation.isNotBlank()) wrapText(photo.annotation.trim(), annPaint, textW) else emptyList(),
                         maxAnnLines, annPaint, textW
                     )
-                    val timestamp = if (options.includeTimestamp) photo.timestampOverlay else null
+                    val timestamp = ReportExportRules.compactPhotoTimeCaption(photo, options.includeTimestamp).ifEmpty { null }
 
                     layout.add { c ->
                         val card = RectF(x, y, x + cellW, y + cellH)

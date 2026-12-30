@@ -1,7 +1,6 @@
 package com.fearmikey.projectreporter.ui.component
 
 import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -19,10 +18,14 @@ import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.fearmikey.projectreporter.util.ExportedReport
+import com.fearmikey.projectreporter.util.ReportShare
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** Snackbar content for a finished export: the file name plus Share and Open buttons. */
 class ExportSnackbarVisuals(val report: ExportedReport) : SnackbarVisuals {
@@ -47,6 +50,7 @@ fun ReportScreenSnackbar(data: SnackbarData) {
         return
     }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Snackbar(
         modifier = Modifier.padding(12.dp),
         actionOnNewLine = true,
@@ -54,7 +58,7 @@ fun ReportScreenSnackbar(data: SnackbarData) {
             Row {
                 TextButton(onClick = {
                     data.dismiss()
-                    ExportIntents.share(context, visuals.report)
+                    ExportIntents.share(context, scope, visuals.report)
                 }) { Text("Share", color = MaterialTheme.colorScheme.inversePrimary) }
                 TextButton(onClick = {
                     data.performAction()
@@ -72,26 +76,25 @@ fun ReportScreenSnackbar(data: SnackbarData) {
     }
 }
 
-/** Share sheet / viewer intents for an exported report (a MediaStore Downloads uri the app owns). */
+/**
+ * Share sheet / viewer intents for an exported report (a MediaStore Downloads uri the app owns).
+ * Share goes through a named copy ([ReportShare]) so the share sheet shows the file name.
+ */
 object ExportIntents {
-    fun shareIntent(report: ExportedReport): Intent {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = report.mimeType
-            putExtra(Intent.EXTRA_STREAM, report.uri)
-            putExtra(Intent.EXTRA_SUBJECT, report.displayName.substringBeforeLast('.'))
-            clipData = ClipData.newRawUri(report.displayName, report.uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        return Intent.createChooser(send, "Share report")
-    }
-
     fun openIntent(report: ExportedReport): Intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(report.uri, report.mimeType)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    fun share(context: Context, report: ExportedReport) =
-        start(context, shareIntent(report), "No app available to share with")
+    fun share(context: Context, scope: CoroutineScope, report: ExportedReport) {
+        scope.launch {
+            ReportShare.createShareIntent(context, report)
+                .onSuccess { start(context, it, "No app available to share with") }
+                .onFailure {
+                    Toast.makeText(context, "Couldn't share the report. It's in your Downloads folder.", Toast.LENGTH_LONG).show()
+                }
+        }
+    }
 
     fun open(context: Context, report: ExportedReport) =
         start(context, openIntent(report), "No app can open this file. It's in your Downloads folder.")
