@@ -126,6 +126,7 @@ fun PhotoDetailDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        DialogStatusBar(darkIcons = false)
         Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
             Column(modifier = Modifier.fillMaxSize()) {
                 PhotoTopBar(
