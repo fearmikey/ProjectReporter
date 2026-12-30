@@ -7,6 +7,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.LocationOn
@@ -21,6 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.fearmikey.projectreporter.ui.component.CameraDenial
+import com.fearmikey.projectreporter.ui.component.CameraPermissionLogic
+import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
+import com.fearmikey.projectreporter.ui.component.canAskAgain
+import com.fearmikey.projectreporter.ui.component.openAppSettings
 
 /** Runtime permissions requested during onboarding, in order. */
 private enum class PermissionStep {
@@ -58,6 +67,8 @@ fun PermissionScreen(
 ) {
     val context = LocalContext.current
     var currentStep by remember { mutableStateOf(nextPendingStep(context, 0)) }
+    // Set once the camera was refused; BLOCKED means only App settings can turn it on again.
+    var cameraDenial by remember { mutableStateOf<CameraDenial?>(null) }
 
     fun advance() {
         val step = currentStep ?: return
@@ -70,52 +81,76 @@ fun PermissionScreen(
         if (currentStep == null) onPermissionsGranted()
     }
 
+    // Coming back from App settings with the camera turned on moves on by itself.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (currentStep == PermissionStep.CAMERA && PermissionStep.CAMERA.isSatisfied(context)) {
+            cameraDenial = null
+            advance()
+        }
+    }
+
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        // Camera is required to use the app; stay on this step until it is granted.
-        val cameraDenied = currentStep == PermissionStep.CAMERA && results.values.any { !it }
-        if (!cameraDenied) advance()
+        val denied = results.isNotEmpty() && results.values.any { !it }
+        if (currentStep == PermissionStep.CAMERA && denied) {
+            // Stay on this step and explain; the user can still skip it.
+            cameraDenial = CameraPermissionLogic.afterDenial(context.canAskAgain(Manifest.permission.CAMERA))
+        } else {
+            advance()
+        }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        when (currentStep) {
-            PermissionStep.CAMERA -> PermissionStepContent(
+    when (val step = currentStep) {
+        PermissionStep.CAMERA -> {
+            val blocked = cameraDenial == CameraDenial.BLOCKED
+            PermissionStepContent(
                 icon = Icons.Default.CameraAlt,
-                title = "Camera Access Required",
-                description = "ProjectReporter needs camera access to capture site photos for your reports. Without this permission, you won't be able to document visual evidence.",
-                buttonText = "Grant Camera Permission",
-                onGrant = { launcher.launch(PermissionStep.CAMERA.permissions) },
-                onSkip = null
+                title = "Camera Access",
+                description = "ProjectReporter uses the camera to take site photos for your reports.",
+                note = when (cameraDenial) {
+                    CameraDenial.BLOCKED ->
+                        "Camera access is turned off. To turn it on, open App settings, tap Permissions, then Camera, " +
+                            "and choose Allow. You can also skip this: gallery photos and notes work without the camera."
+                    CameraDenial.CAN_ASK_AGAIN ->
+                        "Without camera access you can still add photos from your gallery and write notes."
+                    null -> "You can skip this for now and still add photos from your gallery and write notes."
+                },
+                buttonText = if (blocked) "Open App settings" else "Allow Camera",
+                onGrant = {
+                    if (blocked) context.openAppSettings() else launcher.launch(step.permissions)
+                },
+                onSkip = {
+                    cameraDenial = null
+                    advance()
+                }
             )
-            PermissionStep.LOCATION -> PermissionStepContent(
-                icon = Icons.Default.LocationOn,
-                title = "Location Access (Optional)",
-                description = "Location access is used to automatically stamp GPS coordinates onto your photos. It is highly recommended for comprehensive site reporting.",
-                buttonText = "Grant Location Permission",
-                onGrant = { launcher.launch(PermissionStep.LOCATION.permissions) },
-                onSkip = ::advance
-            )
-            PermissionStep.NOTIFICATIONS -> PermissionStepContent(
-                icon = Icons.Default.Notifications,
-                title = "Notifications (Optional)",
-                description = "Get notified when a PDF or Word report finishes exporting, with shortcuts to open the file or its folder.",
-                buttonText = "Allow Notifications",
-                onGrant = { launcher.launch(PermissionStep.NOTIFICATIONS.permissions) },
-                onSkip = ::advance
-            )
-            null -> Unit
         }
+        PermissionStep.LOCATION -> PermissionStepContent(
+            icon = Icons.Default.LocationOn,
+            title = "Location Access (Optional)",
+            description = "Location access is used to stamp GPS coordinates onto your photos. It is only needed " +
+                "if you turn on the GPS watermark.",
+            buttonText = "Allow Location",
+            onGrant = { launcher.launch(step.permissions) },
+            onSkip = ::advance
+        )
+        PermissionStep.NOTIFICATIONS -> PermissionStepContent(
+            icon = Icons.Default.Notifications,
+            title = "Notifications (Optional)",
+            description = "Get notified when a PDF or Word report finishes exporting, with shortcuts to open the file or its folder.",
+            buttonText = "Allow Notifications",
+            onGrant = { launcher.launch(step.permissions) },
+            onSkip = ::advance
+        )
+        null -> Unit
     }
 }
 
+/**
+ * One permission step: the explanation scrolls (large text sizes need several screens), while
+ * the Allow / Skip buttons stay pinned at the bottom so they are always reachable.
+ */
 @Composable
 private fun PermissionStepContent(
     icon: ImageVector,
@@ -123,36 +158,69 @@ private fun PermissionStepContent(
     description: String,
     buttonText: String,
     onGrant: () -> Unit,
-    onSkip: (() -> Unit)?
+    onSkip: () -> Unit,
+    note: String? = null
 ) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        modifier = Modifier.size(100.dp),
-        tint = MaterialTheme.colorScheme.primary
-    )
-    Spacer(modifier = Modifier.height(24.dp))
-    Text(
-        text = title,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center
-    )
-    Spacer(modifier = Modifier.height(8.dp))
-    Text(
-        text = description,
-        style = MaterialTheme.typography.bodyMedium,
-        textAlign = TextAlign.Center,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(modifier = Modifier.height(32.dp))
-    Button(onClick = onGrant, modifier = Modifier.fillMaxWidth()) {
-        Text(buttonText)
-    }
-    if (onSkip != null) {
-        Spacer(modifier = Modifier.height(8.dp))
-        TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
-            Text("Skip for now")
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+    ) {
+        val scrollState = rememberScrollState()
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .heightIn(min = maxHeight)
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(80.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (note != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            VerticalScrollbar(scrollState)
+        }
+        HorizontalDivider()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+        ) {
+            Button(onClick = onGrant, modifier = Modifier.fillMaxWidth()) {
+                Text(buttonText, textAlign = TextAlign.Center)
+            }
+            TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
+                Text("Skip for now", textAlign = TextAlign.Center)
+            }
         }
     }
 }

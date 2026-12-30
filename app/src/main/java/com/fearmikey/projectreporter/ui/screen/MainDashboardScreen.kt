@@ -3,6 +3,10 @@ package com.fearmikey.projectreporter.ui.screen
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,6 +31,8 @@ import coil.compose.AsyncImage
 import com.fearmikey.projectreporter.data.entity.ProjectEntity
 import com.fearmikey.projectreporter.ui.component.EditProjectDialog
 import com.fearmikey.projectreporter.ui.component.ScrollbarGutter
+import com.fearmikey.projectreporter.ui.component.StringSetSaver
+import com.fearmikey.projectreporter.ui.component.TooltipIconButton
 import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.component.rememberAppHaptics
 import com.fearmikey.projectreporter.ui.theme.StatusBarContentFor
@@ -58,8 +64,14 @@ fun MainDashboardScreen(
     var projectToEdit by remember { mutableStateOf<ProjectEntity?>(null) }
     val projectListState = rememberLazyListState()
 
-    var isSelectionMode by remember { mutableStateOf(false) }
-    var selectedProjectIds by remember { mutableStateOf(setOf<String>()) }
+    // Saveable, so a selection survives rotation.
+    var isSelectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedProjectIds by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(setOf<String>()) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showSelectionMenu by remember { mutableStateOf(false) }
+    // Measured FAB height, used to pad the end of the list so the last card can scroll clear of it.
+    var fabHeightPx by remember { mutableIntStateOf(0) }
+    val fabHeight = with(LocalDensity.current) { fabHeightPx.toDp() }
 
     BackHandler(enabled = isSelectionMode) {
         isSelectionMode = false
@@ -103,7 +115,7 @@ fun MainDashboardScreen(
             TopAppBar(
                 title = {
                     if (isSelectionMode) {
-                        Text("${selectedProjectIds.size} selected")
+                        Text("${selectedProjectIds.size} selected", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (themeSettings.companyLogoUri != null) {
@@ -117,13 +129,18 @@ fun MainDashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                             }
-                            Text("Site Service Reports", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Site Service Reports",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 },
                 navigationIcon = {
                     if (isSelectionMode) {
-                        IconButton(onClick = {
+                        TooltipIconButton(label = "Clear selection", onClick = {
                             isSelectionMode = false
                             selectedProjectIds = emptySet()
                         }) {
@@ -132,48 +149,78 @@ fun MainDashboardScreen(
                     }
                 },
                 actions = {
+                    // The right-most slot is the labeled overflow menu in selection mode and Settings
+                    // otherwise, so Delete never lands where Settings or the Recycle Bin used to be.
                     if (isSelectionMode) {
-                        if (selectedProjectIds.size == 1) {
-                            IconButton(onClick = {
-                                projectToEdit = projects.find { it.projectId == selectedProjectIds.first() }
-                            }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit")
-                            }
-                        }
-                        IconButton(onClick = {
-                            selectedProjectIds = projects.map { it.projectId }.toSet()
-                            haptics.selectionChanged()
-                        }) {
-                            Icon(Icons.Default.SelectAll, contentDescription = "Select all")
-                        }
-                        IconButton(
+                        TooltipIconButton(
+                            label = "Delete selected",
                             onClick = { showDeleteConfirm = true },
                             enabled = selectedProjectIds.isNotEmpty()
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            Icon(Icons.Default.Delete, contentDescription = "Delete selected")
+                        }
+                        Box {
+                            TooltipIconButton(label = "More options", onClick = { showSelectionMenu = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                            }
+                            DropdownMenu(expanded = showSelectionMenu, onDismissRequest = { showSelectionMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Select all") },
+                                    leadingIcon = { Icon(Icons.Default.SelectAll, contentDescription = null) },
+                                    onClick = {
+                                        showSelectionMenu = false
+                                        selectedProjectIds = projects.map { it.projectId }.toSet()
+                                        haptics.selectionChanged()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Edit report details") },
+                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                    enabled = selectedProjectIds.size == 1,
+                                    onClick = {
+                                        showSelectionMenu = false
+                                        projectToEdit = projects.find { it.projectId == selectedProjectIds.first() }
+                                    }
+                                )
+                            }
                         }
                     } else {
-                        IconButton(onClick = {
-                            if (projects.isNotEmpty()) {
-                                isSelectionMode = true
-                                selectedProjectIds = emptySet()
-                                haptics.selectionChanged()
-                            }
-                        }) {
-                            Icon(Icons.Default.Checklist, contentDescription = "Select")
-                        }
-                        IconButton(onClick = onRecycleBinClick) {
-                            BadgedBox(
-                                badge = {
-                                    if (deletedItemCount > 0) {
-                                        Badge { Text(if (deletedItemCount > 99) "99+" else deletedItemCount.toString()) }
-                                    }
+                        Box {
+                            TooltipIconButton(label = "More options", onClick = { showMenu = true }) {
+                                BadgedBox(
+                                    badge = { if (deletedItemCount > 0) Badge() }
+                                ) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
                                 }
-                            ) {
-                                Icon(Icons.Default.DeleteSweep, contentDescription = "Recycle Bin")
+                            }
+                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Select reports") },
+                                    leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                                    enabled = projects.isNotEmpty(),
+                                    onClick = {
+                                        showMenu = false
+                                        isSelectionMode = true
+                                        selectedProjectIds = emptySet()
+                                        haptics.selectionChanged()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (deletedItemCount > 0) "Recycle Bin (${if (deletedItemCount > 99) "99+" else deletedItemCount})"
+                                            else "Recycle Bin"
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
+                                    onClick = {
+                                        showMenu = false
+                                        onRecycleBinClick()
+                                    }
+                                )
                             }
                         }
-                        IconButton(onClick = onSettingsClick) {
+                        TooltipIconButton(label = "Settings", onClick = onSettingsClick) {
                             Icon(Icons.Default.Settings, contentDescription = "Settings")
                         }
                     }
@@ -187,10 +234,12 @@ fun MainDashboardScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            // Hidden on the empty screen (it has its own button) and while selecting.
+            if (projects.isNotEmpty() && !isSelectionMode) ExtendedFloatingActionButton(
                 onClick = { showDialog = true },
+                modifier = Modifier.onSizeChanged { fabHeightPx = it.height },
                 icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(28.dp)) },
-                text = { Text("New Report", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
+                text = { Text("New Report", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(8.dp)
@@ -213,7 +262,12 @@ fun MainDashboardScreen(
                 LazyColumn(
                     state = projectListState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 16.dp,
+                        end = 16.dp,
+                        bottom = if (isSelectionMode) 16.dp else fabHeight + 32.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(projects, key = { it.projectId }) { project ->
@@ -245,7 +299,10 @@ fun MainDashboardScreen(
                         )
                     }
                 }
-                VerticalScrollbar(projectListState)
+                VerticalScrollbar(
+                    projectListState,
+                    Modifier.padding(bottom = if (isSelectionMode) 0.dp else fabHeight + 16.dp)
+                )
             }
         }
 
@@ -331,8 +388,13 @@ fun EmptyDashboard(
     modifier: Modifier = Modifier,
     onCreateClick: () -> Unit
 ) {
+    BoxWithConstraints(modifier = modifier) {
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .heightIn(min = maxHeight)
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -366,8 +428,10 @@ fun EmptyDashboard(
             Text("Create First Report")
         }
     }
+    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProjectCard(
     project: ProjectEntity,
@@ -401,6 +465,8 @@ fun ProjectCard(
                         text = project.projectName,
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     if (isSelectionMode) {
@@ -420,13 +486,13 @@ fun ProjectCard(
                             )
                         }
                     } else {
-                        IconButton(
-                            onClick = onEditClick,
-                            modifier = Modifier.size(32.dp)
+                        TooltipIconButton(
+                            label = "Edit report details",
+                            onClick = onEditClick
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit Project",
+                                contentDescription = "Edit report details",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -440,18 +506,26 @@ fun ProjectCard(
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
+                // Wraps the date onto its own line when both don't fit (large text), instead of
+                // squeezing it into a one-character-wide column.
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = "${RoleLabels.cardPrefix(role)}: ${project.engineerName}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    if (project.engineerName.isNotBlank()) {
+                        Text(
+                            text = "${RoleLabels.cardPrefix(role)}: ${project.engineerName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(end = 12.dp)
+                        )
+                    }
                     val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(project.timestamp))
                     Text(
                         text = dateStr,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

@@ -40,6 +40,7 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -104,6 +105,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -411,13 +414,15 @@ fun CameraPreview(
                 detectTapGestures { }
             }
     ) {
-        // 1. Top bar
-        Box(
+        // 1. Top bar: a Row, so the title gets only the space between the buttons and is cut
+        // with an ellipsis at large text sizes instead of running under them.
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 12.dp)
-                .zIndex(1f)
+                .zIndex(1f),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
                 onClick = { if (isReviewing) requestDiscard(DiscardAction.CLOSE) else onClose() },
@@ -432,9 +437,14 @@ fun CameraPreview(
                     isBurstMode -> "Fast Capture Mode"
                     else -> "Capture Report"
                 },
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp),
                 color = Color.White,
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
 
             if (noteEditor != null) {
@@ -442,7 +452,7 @@ fun CameraPreview(
                     contentColor = Color.White,
                     disabledContentColor = Color.White.copy(alpha = 0.38f)
                 )
-                Row(modifier = Modifier.align(Alignment.CenterEnd)) {
+                Row {
                     IconButton(onClick = noteEditor::undo, enabled = noteEditor.history.canUndo, colors = iconColors) {
                         Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
                     }
@@ -451,7 +461,7 @@ fun CameraPreview(
                     }
                 }
             } else {
-                Row(modifier = Modifier.align(Alignment.CenterEnd)) {
+                Row {
                     IconButton(
                         onClick = {
                             isBurstMode = !isBurstMode
@@ -762,14 +772,17 @@ fun ZoomButton(text: String, isSelected: Boolean, onClick: () -> Unit) {
         onClick = onClick,
         shape = CircleShape,
         color = if (isSelected) MaterialTheme.colorScheme.secondary else Color.Transparent,
-        modifier = Modifier.size(40.dp)
+        // Grows with large text instead of clipping "10x" to "10".
+        modifier = Modifier.defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (isSelected) MaterialTheme.colorScheme.onSecondary else Color.White,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

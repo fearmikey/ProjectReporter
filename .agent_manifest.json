@@ -16,6 +16,7 @@
   "rules_and_constraints": {
     "foss_policy": "STRICT 100% FOSS (F-Droid compliance). ZERO proprietary SDKs allowed (no Google Play Services, AdMob, Billing, ML Kit, Firebase binaries, or tracking SDKs).",
     "offline_first": "100% offline functionality; all data stays local on device or in user-managed local ZIP backups.",
+    "large_text_layouts": "Every screen and dialog must work at font scale 2.0 plus one display-size step (about 313 dp wide): long content scrolls, primary buttons stay pinned/reachable, toolbar titles are one line with ellipsis, toolbar icons use TooltipIconButton (long-press label) and less common actions go in a labeled overflow menu. In selection mode the right-most slot stays the overflow menu so Delete never lands on a spot that held Settings or the Recycle Bin.",
     "agent_manifest_maintenance": "Agents MUST update this file (.agent_manifest.json) at the end of each session whenever files or architecture change."
   },
   "release_tooling": {
@@ -89,6 +90,9 @@
           "PhotoDetailDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt",
           "EditProjectDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/EditProjectDialog.kt",
           "Scrollbar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/Scrollbar.kt",
+          "TooltipIconButton": "app/src/main/java/com/fearmikey/projectreporter/ui/component/TooltipIconButton.kt",
+          "CameraAccess": "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraAccess.kt",
+          "SelectionSaver": "app/src/main/java/com/fearmikey/projectreporter/ui/component/SelectionSaver.kt",
           "AppHaptics": "app/src/main/java/com/fearmikey/projectreporter/ui/component/AppHaptics.kt"
         },
         "theme": {
@@ -109,13 +113,18 @@
         "PhotoShareFiles": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoShareFiles.kt",
         "NotificationService": "app/src/main/java/com/fearmikey/projectreporter/util/NotificationService.kt",
         "OpenDownloadsActivity": "app/src/main/java/com/fearmikey/projectreporter/util/OpenDownloadsActivity.kt",
-        "RoleLabels": "app/src/main/java/com/fearmikey/projectreporter/util/RoleLabels.kt"
+        "RoleLabels": "app/src/main/java/com/fearmikey/projectreporter/util/RoleLabels.kt",
+        "ExportChoicePrefs": "app/src/main/java/com/fearmikey/projectreporter/util/ExportChoicePrefs.kt"
       },
       "unit_tests": {
         "NoteFormatterTest": "app/src/test/java/com/fearmikey/projectreporter/ui/component/NoteFormatterTest.kt",
+        "CameraPermissionLogicTest": "app/src/test/java/com/fearmikey/projectreporter/ui/component/CameraPermissionLogicTest.kt",
+        "RecycleBinLabelsTest": "app/src/test/java/com/fearmikey/projectreporter/ui/screen/RecycleBinLabelsTest.kt",
         "BackupServiceTest": "app/src/test/java/com/fearmikey/projectreporter/util/BackupServiceTest.kt",
         "PhotoGalleryFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoGalleryFilesTest.kt",
-        "PhotoShareFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoShareFilesTest.kt"
+        "PhotoShareFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoShareFilesTest.kt",
+        "ExportChoiceCodecTest": "app/src/test/java/com/fearmikey/projectreporter/util/ExportChoiceCodecTest.kt",
+        "RoleLabelsTest": "app/src/test/java/com/fearmikey/projectreporter/util/RoleLabelsTest.kt"
       }
     }
   },
@@ -140,11 +149,12 @@
       ]
     },
     "photo_capture_and_watermarking": {
-      "description": "Capture photos via CameraX, stamp location/time watermarks, attach to projects, inspect photo details, and soft delete.",
+      "description": "Capture photos via CameraX, stamp location/time watermarks, attach to projects, inspect photo details, and soft delete. Take Photo goes through ui/component/CameraAccess.kt (rememberCameraGate): asks for CAMERA when needed and, when refused, explains that gallery import and notes still work, with Try again or Open App settings.",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraPreview.kt",
-        "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraAccess.kt"
       ],
       "viewmodel": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/ReportViewModel.kt"
@@ -213,9 +223,12 @@
       ]
     },
     "report_export": {
-      "description": "Export complete report (profile, notes, photos, custom branding) to PDF or Word (.docx).",
+      "description": "Export complete report (profile, notes, photos, custom branding) to PDF or Word (.docx). The export dialog (ReportDetailScreen.ExportOptionsDialog) uses whole-row radio/checkbox targets, keeps the photos-per-page group in place (disabled for Word) and starts from the last choices, stored by util/ExportChoicePrefs.kt (SharedPreferences file export_choices, text codec ExportChoiceCodec).",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt"
+      ],
+      "ui_prefs": [
+        "app/src/main/java/com/fearmikey/projectreporter/util/ExportChoicePrefs.kt"
       ],
       "viewmodel": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/ReportViewModel.kt"
@@ -232,7 +245,7 @@
       ]
     },
     "recycle_bin": {
-      "description": "View, restore, or permanently delete soft-deleted items (photos, notes, projects).",
+      "description": "View, restore, or permanently delete soft-deleted items (photos, notes, projects). Rows show labeled Restore / Delete forever buttons, the full deletion date/time (deletedOnLabel) and days until the 30-day purge (daysUntilPurge); Restore all / Empty bin live in a labeled overflow menu.",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/RecycleBinScreen.kt"
       ],
@@ -247,7 +260,7 @@
       ]
     },
     "settings_branding_and_theme": {
-      "description": "Manage application theme (Dark/Light/System), high contrast colors, company branding (logo, primary color, header text).",
+      "description": "Manage application theme (Dark/Light/System), high contrast colors, company branding (logo, primary color, header text). Default theme is SYSTEM (AppTheme.DEFAULT / AppTheme.fromStored) when no theme is stored; a stored choice is kept. Full-screen dialogs set their own status bar icon colors via ui/component/DialogStatusBar.kt.",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt"
       ],
@@ -291,7 +304,7 @@
       ]
     },
     "inspector_profile_and_onboarding": {
-      "description": "Setup/update inspector profile (name, title, company, email, phone, signature) and camera runtime permissions.",
+      "description": "Setup/update inspector profile (name, title, company, email, phone, signature) and camera runtime permissions. First run only: PermissionScreen (scrollable steps, Allow/Skip pinned at the bottom; camera is optional, a blocked camera offers Open App settings) then ProfileSetupScreen (scrolling pages, pinned Next/Let's Go!, system Back pages back, rememberSaveable inputs). Returning users without camera access go straight to the dashboard. Form labels are fixed (RoleLabels.YOUR_NAME / YOUR_PHONE / PREPARED_BY), not built from the role.",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProfileSetupScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/PermissionScreen.kt"

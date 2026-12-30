@@ -48,14 +48,16 @@ ProjectReporter is an Android application designed for site engineers to documen
 - Multimedia Documentation: Capture and attach photos directly to project reports with configurable photo watermarks (Timestamp, GPS, Project Details), import photos from the gallery, save photos back to it (one or a whole selection), and share one or several photos with other apps through the system share sheet.
 - Custom Branding: Company logo upload support with dynamic color scheme extraction using AndroidX Palette.
 - Annotation & Rich Notes: Add detailed notes with interactive bullet lists, numbered lists, checklists, and undo/redo support.
-- Export Capabilities & Notifications: Generate professional PDF and Word (.docx) reports with completion notifications and quick download folder access.
+- Export Capabilities & Notifications: Generate professional PDF and Word (.docx) reports with completion notifications and quick download folder access. The export dialog remembers your last format and layout.
 - Data Backup & Restore: Full JSON and media ZIP export/import for complete cross-device data backup.
-- Flexible Role Customization: Role-aware field labeling tailored for engineers, site inspectors, architects, or custom titles.
+- Flexible Role Customization: Save your role or title (engineer, site inspector, architect, or anything else) with your profile; form fields use plain labels such as "Your name" and "Prepared by".
 - Data Persistence: Local database storage using Room for offline access.
 - User Profiles: Maintain inspector information for consistent report headers.
-- Accessible Dynamic Themes: Custom Material 3 theme engine with WCAG 2.x AA/AAA color contrast validation, High Contrast mode, and AMOLED dark mode.
+- Accessible Dynamic Themes: Custom Material 3 theme engine with WCAG 2.x AA/AAA color contrast validation, High Contrast mode, and AMOLED dark mode. Follows the phone's light/dark setting by default.
+- Large Text Friendly: Every screen and dialog scrolls and keeps its buttons reachable at the largest font and display sizes; toolbar icons show their name on long-press.
 - Tactile Feedback: System-integrated haptic responses for selection, deletion, and restoration actions.
-- Recycle Bin: Safety mechanism for deleted reports.
+- Recycle Bin: Deleted reports, photos and notes stay restorable for 30 days, with labeled Restore and Delete forever buttons and the date each item was deleted.
+- Optional Camera: Gallery import and notes work without camera access; if the camera is turned off, the app explains how to turn it back on in App settings.
 - Optimized Performance: Memory-cached image loading with Coil, lifecycle-aware state collection, and predictive back navigation support.
 - Fast Scrolling: Accurate, auto-hiding scroll bars on every scrollable screen; drag the thumb to jump through long project lists and reports.
 

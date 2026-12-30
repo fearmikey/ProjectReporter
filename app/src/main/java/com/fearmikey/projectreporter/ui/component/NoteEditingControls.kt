@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,12 +25,15 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -153,6 +159,19 @@ private val quickInserts = listOf(
     QuickInsert("Follow-up", Icons.Default.Update, "Follow-up: ")
 )
 
+/** Time and date stamps offered next to the templates. */
+private fun timeStamp(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+private fun dateStamp(): String = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(Date())
+
+/**
+ * True when the editors should save vertical space: large text sizes make the chip row and the
+ * word counter tall enough to squeeze the text area to a couple of lines.
+ */
+@Composable
+fun isLargeTextScale(): Boolean = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+
+private const val LARGE_FONT_SCALE = 1.5f
+
 /** Horizontally scrolling row of site-report templates plus time / date stamps. */
 @Composable
 fun NoteQuickInsertRow(
@@ -177,16 +196,14 @@ fun NoteQuickInsertRow(
             )
         }
         AssistChip(
-            onClick = { state.insertInline(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) },
+            onClick = { state.insertInline(timeStamp()) },
             label = { Text("Time") },
             leadingIcon = {
                 Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
             }
         )
         AssistChip(
-            onClick = {
-                state.insertInline(DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(Date()))
-            },
+            onClick = { state.insertInline(dateStamp()) },
             label = { Text("Date") },
             leadingIcon = {
                 Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
@@ -195,55 +212,127 @@ fun NoteQuickInsertRow(
     }
 }
 
-/** Bullet / numbered / checklist toggles, a "mark done" action, dictation and a word count. */
+/**
+ * Bullet / numbered / checklist toggles, a "mark done" action, dictation and a word count.
+ *
+ * @param showInsertMenu adds an "Insert" button with the templates and time/date stamps, for
+ *   layouts that hide [NoteQuickInsertRow] to save space.
+ */
 @Composable
 fun NoteFormattingToolbar(
     state: NoteEditorState,
     onDictate: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showInsertMenu: Boolean = false
 ) {
     val currentStyle = state.currentStyle
     val text = state.text
     val wordCount = remember(text) { NoteFormatter.wordCount(text) }
+    val largeText = isLargeTextScale()
     Row(
-        modifier = modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FilledTonalIconToggleButton(
-            checked = currentStyle == NoteListStyle.BULLET,
-            onCheckedChange = { state.applyListStyle(NoteListStyle.BULLET) }
+        // The buttons scroll sideways when they don't fit, so the counter never gets squeezed
+        // into a one-letter-wide column.
+        Row(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = "Bullet list")
-        }
-        FilledTonalIconToggleButton(
-            checked = currentStyle == NoteListStyle.NUMBERED,
-            onCheckedChange = { state.applyListStyle(NoteListStyle.NUMBERED) }
-        ) {
-            Icon(Icons.Default.FormatListNumbered, contentDescription = "Numbered list")
-        }
-        FilledTonalIconToggleButton(
-            checked = currentStyle == NoteListStyle.CHECKLIST,
-            onCheckedChange = { state.applyListStyle(NoteListStyle.CHECKLIST) }
-        ) {
-            Icon(Icons.Default.Checklist, contentDescription = "Checklist")
-        }
-        IconButton(
-            onClick = state::toggleChecked,
-            enabled = currentStyle == NoteListStyle.CHECKLIST
-        ) {
-            Icon(Icons.Default.CheckBox, contentDescription = "Mark item done")
-        }
-        if (onDictate != null) {
-            IconButton(onClick = onDictate) {
-                Icon(Icons.Default.Mic, contentDescription = "Dictate")
+            if (showInsertMenu) {
+                NoteInsertMenuButton(state)
+            }
+            WithTooltip("Bullet list") {
+                FilledTonalIconToggleButton(
+                    checked = currentStyle == NoteListStyle.BULLET,
+                    onCheckedChange = { state.applyListStyle(NoteListStyle.BULLET) }
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = "Bullet list")
+                }
+            }
+            WithTooltip("Numbered list") {
+                FilledTonalIconToggleButton(
+                    checked = currentStyle == NoteListStyle.NUMBERED,
+                    onCheckedChange = { state.applyListStyle(NoteListStyle.NUMBERED) }
+                ) {
+                    Icon(Icons.Default.FormatListNumbered, contentDescription = "Numbered list")
+                }
+            }
+            WithTooltip("Checklist") {
+                FilledTonalIconToggleButton(
+                    checked = currentStyle == NoteListStyle.CHECKLIST,
+                    onCheckedChange = { state.applyListStyle(NoteListStyle.CHECKLIST) }
+                ) {
+                    Icon(Icons.Default.Checklist, contentDescription = "Checklist")
+                }
+            }
+            TooltipIconButton(
+                label = "Mark item done",
+                onClick = state::toggleChecked,
+                enabled = currentStyle == NoteListStyle.CHECKLIST
+            ) {
+                Icon(Icons.Default.CheckBox, contentDescription = "Mark item done")
+            }
+            if (onDictate != null) {
+                TooltipIconButton(label = "Dictate", onClick = onDictate) {
+                    Icon(Icons.Default.Mic, contentDescription = "Dictate")
+                }
             }
         }
-        Spacer(modifier = Modifier.weight(1f).width(8.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        val words = "$wordCount ${if (wordCount == 1) "word" else "words"}"
         Text(
-            text = "$wordCount ${if (wordCount == 1) "word" else "words"} · ${text.length} chars",
+            // At large text sizes only the word count fits next to the buttons.
+            text = if (largeText) words else "$words · ${text.length} chars",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
             modifier = Modifier.padding(end = 8.dp)
         )
+    }
+}
+
+/** "Insert" button whose menu holds the same templates and stamps as [NoteQuickInsertRow]. */
+@Composable
+private fun NoteInsertMenuButton(state: NoteEditorState) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TooltipIconButton(label = "Insert template or time", onClick = { expanded = true }) {
+            Icon(Icons.Default.PostAdd, contentDescription = "Insert template or time")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            quickInserts.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(item.label) },
+                    leadingIcon = { Icon(item.icon, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        state.insertOnNewLine(item.text)
+                    }
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Time") },
+                leadingIcon = { Icon(Icons.Default.Schedule, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    state.insertInline(timeStamp())
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Date") },
+                leadingIcon = { Icon(Icons.Default.Event, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    state.insertInline(dateStamp())
+                }
+            )
+        }
     }
 }

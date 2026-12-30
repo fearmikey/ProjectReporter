@@ -47,6 +47,7 @@ import coil.compose.AsyncImage
 import com.fearmikey.projectreporter.data.repository.AppTheme
 import com.fearmikey.projectreporter.data.repository.ColorSchemeOption
 import com.fearmikey.projectreporter.data.repository.FlashModeOption
+import com.fearmikey.projectreporter.ui.component.TooltipIconButton
 import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.previewColorScheme
 import com.fearmikey.projectreporter.ui.viewmodel.BackupUiState
@@ -128,9 +129,9 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text("Settings", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    TooltipIconButton(label = "Back", onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
@@ -342,37 +343,37 @@ fun SettingsScreen(
                     )
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    // App metadata footer: scrolls with the list instead of staying pinned over it.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "ProjectReporter",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Version ${viewModel.appVersion}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "GitHub Repository",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            textDecoration = TextDecoration.Underline,
+                            modifier = Modifier
+                                .clickable { uriHandler.openUri("https://github.com/fearmikey") }
+                                .padding(vertical = 12.dp)
+                        )
+                    }
                 }
                 VerticalScrollbar(settingsScrollState)
-            }
-
-            // App Metadata Footer
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "ProjectReporter",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Version ${viewModel.appVersion}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "GitHub Repository",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier.clickable {
-                        uriHandler.openUri("https://github.com/fearmikey")
-                    }
-                )
             }
         }
 
@@ -381,7 +382,10 @@ fun SettingsScreen(
                 onDismissRequest = { showConfirmRestoreDialog = false },
                 title = { Text("Restore Backup?") },
                 text = {
-                    Text("Restoring a backup will import all projects, photos, notes, your profile, and preferences from the selected backup file. Existing data will be preserved and merged.")
+                    Text(
+                        "Restoring a backup will import all projects, photos, notes, your profile, and preferences from the selected backup file. Existing data will be preserved and merged.",
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    )
                 },
                 confirmButton = {
                     Button(onClick = {
@@ -406,7 +410,10 @@ fun SettingsScreen(
                 onDismissRequest = { showCloudBackupInfoDialog = false },
                 title = { Text("External Backup Options") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    ) {
                         Text(
                             text = "1. Full Archive Export (.zip)",
                             fontWeight = FontWeight.Bold,
@@ -557,7 +564,7 @@ fun ThemeSelectionDialog(
         onDismissRequest = onDismiss,
         title = { Text("Select Theme") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 AppTheme.entries.forEach { theme ->
                     Row(
                         modifier = Modifier
@@ -594,7 +601,7 @@ fun ColorSchemeSelectionDialog(
         onDismissRequest = onDismiss,
         title = { Text("Select Color Scheme") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 ColorSchemeOption.entries.forEach { option ->
                     Row(
                         modifier = Modifier
@@ -655,7 +662,7 @@ fun FlashModeSelectionDialog(
         onDismissRequest = onDismiss,
         title = { Text("Default Flash Mode") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 FlashModeOption.entries.forEach { option ->
                     Row(
                         modifier = Modifier
@@ -698,26 +705,29 @@ fun EditProfileDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit Profile") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = role,
-                    onValueChange = { role = it },
-                    label = { Text("Role / Title") },
-                    placeholder = { Text("e.g. Inspector, Technician") },
-                    modifier = Modifier.fillMaxWidth()
-                )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(RoleLabels.yourNameLabel(role)) },
+                    label = { Text(RoleLabels.YOUR_NAME) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text(RoleLabels.phoneLabel(role)) },
+                    label = { Text(RoleLabels.YOUR_PHONE) },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
+                )
+                OutlinedTextField(
+                    value = role,
+                    onValueChange = { role = it },
+                    label = { Text("Your role or title") },
+                    placeholder = { Text("e.g. Inspector") },
+                    modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = company,

@@ -1,12 +1,19 @@
 package com.fearmikey.projectreporter.util
 
 /**
- * Builds role-aware field labels so the app isn't tied to a single profession.
- * With a role such as "site inspector" the labels read "Site Inspector Name";
- * without a role they fall back to neutral wording.
+ * Field labels for the person who prepares reports.
+ *
+ * Earlier versions built labels from the profile role ("Owner Phone", "Field Inspection Engineer
+ * Name"), which read oddly for long or unusual roles. Form labels are now fixed, plain wording;
+ * the role is still saved and shown where it describes the person (profile, exports). The `role`
+ * parameters stay so existing callers keep compiling.
  */
 object RoleLabels {
     private const val MAX_ROLE_LENGTH = 32
+
+    const val YOUR_NAME = "Your name"
+    const val YOUR_PHONE = "Your phone"
+    const val PREPARED_BY = "Prepared by"
 
     /** Title-cased role, or null if no usable role is set. */
     fun roleTitle(role: String?): String? {
@@ -18,16 +25,21 @@ object RoleLabels {
     }
 
     /** Label for the profile owner's own name field (onboarding / profile editing). */
-    fun yourNameLabel(role: String?): String = roleTitle(role)?.let { "$it Name" } ?: "Your Name"
+    @Suppress("UNUSED_PARAMETER")
+    fun yourNameLabel(role: String? = null): String = YOUR_NAME
 
     /** Label for the person preparing a report (project dialogs). */
-    fun nameLabel(role: String?): String = roleTitle(role)?.let { "$it Name" } ?: "Prepared By"
+    @Suppress("UNUSED_PARAMETER")
+    fun nameLabel(role: String? = null): String = PREPARED_BY
 
-    fun phoneLabel(role: String?): String = roleTitle(role)?.let { "$it Phone Number" } ?: "Phone Number"
+    /** Label for the preparer's own phone number (onboarding, profile and project dialogs). */
+    @Suppress("UNUSED_PARAMETER")
+    fun phoneLabel(role: String? = null): String = YOUR_PHONE
 
     /** Short label used in exported report tables. */
     fun exportPhoneLabel(role: String?): String = roleTitle(role)?.let { "$it Phone" } ?: "Contact Phone"
 
     /** Prefix shown before the preparer's name on project cards. */
-    fun cardPrefix(role: String?): String = roleTitle(role) ?: "By"
+    @Suppress("UNUSED_PARAMETER")
+    fun cardPrefix(role: String? = null): String = PREPARED_BY
 }

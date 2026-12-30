@@ -59,19 +59,19 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(profileState) {
                     val state = profileState
-                    if (state is ProfileState.Success) {
-                        val profile = state.profile
+                    // First run only: permissions, then the setup pages. The camera is optional
+                    // (gallery import and notes work without it), so a returning user who said
+                    // no to the camera goes straight to their reports.
+                    if (state is ProfileState.Success && state.profile == null) {
                         val hasCameraPermission = ContextCompat.checkSelfPermission(
                             context,
                             Manifest.permission.CAMERA
                         ) == PackageManager.PERMISSION_GRANTED
-
-                        if (!hasCameraPermission) {
-                            navController.navigate(Screen.Permissions.route) {
-                                popUpTo(0)
-                            }
-                        } else if (profile == null) {
-                            navController.navigate(Screen.Onboarding.route) {
+                        val target = if (hasCameraPermission) Screen.Onboarding.route else Screen.Permissions.route
+                        val current = navController.currentDestination?.route
+                        // Already in the first-run flow (e.g. after rotation): stay on that page.
+                        if (current != Screen.Permissions.route && current != Screen.Onboarding.route) {
+                            navController.navigate(target) {
                                 popUpTo(0)
                             }
                         }

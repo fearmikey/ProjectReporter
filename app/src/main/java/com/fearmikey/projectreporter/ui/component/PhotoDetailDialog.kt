@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -128,6 +130,10 @@ fun PhotoDetailDialog(
     ) {
         DialogStatusBar(darkIcons = false)
         Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // The note panel may take at most this much, so the photo and the top bar stay
+            // visible at large text sizes; the panel scrolls instead.
+            val panelMaxHeight = maxHeight * 0.65f
             Column(modifier = Modifier.fillMaxSize()) {
                 PhotoTopBar(
                     timestamp = photo.timestampOverlay,
@@ -153,7 +159,9 @@ fun PhotoDetailDialog(
                 )
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = panelMaxHeight),
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
@@ -161,6 +169,7 @@ fun PhotoDetailDialog(
                         modifier = Modifier
                             .navigationBarsPadding()
                             .imePadding()
+                            .verticalScroll(rememberScrollState())
                     ) {
                         if (editor != null) {
                             PhotoNoteEditor(editor)
@@ -172,6 +181,7 @@ fun PhotoDetailDialog(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -240,31 +250,37 @@ private fun PhotoTopBar(
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onClose, colors = iconColors) {
+        TooltipIconButton(label = "Close", onClick = onClose, colors = iconColors) {
             Icon(Icons.Default.Close, contentDescription = "Close")
         }
+        // While editing at large text sizes Undo / Redo / Done use the whole bar and the titles
+        // could only show "…" (or break mid-word), so they are left out then.
+        val showTitles = !(isEditing && isLargeTextScale())
         Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-            Text(
+            if (showTitles) Text(
                 if (isEditing) "Photo note" else "Photo",
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            if (timestamp.isNotBlank()) {
+            if (showTitles && timestamp.isNotBlank()) {
+                // Wraps instead of cutting the time off ("Captured 2…") at large text sizes.
                 Text(
                     "Captured $timestamp",
                     color = Color.White.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
         if (isEditing && editor != null) {
-            IconButton(onClick = editor::undo, enabled = editor.history.canUndo, colors = iconColors) {
+            TooltipIconButton(label = "Undo", onClick = editor::undo, enabled = editor.history.canUndo, colors = iconColors) {
                 Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
             }
-            IconButton(onClick = editor::redo, enabled = editor.history.canRedo, colors = iconColors) {
+            TooltipIconButton(label = "Redo", onClick = editor::redo, enabled = editor.history.canRedo, colors = iconColors) {
                 Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
             }
             Button(
@@ -272,17 +288,17 @@ private fun PhotoTopBar(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 modifier = Modifier.padding(end = 4.dp)
             ) {
-                Text("Done")
+                Text("Done", maxLines = 1)
             }
         } else {
-            IconButton(onClick = onEdit, colors = iconColors) {
+            TooltipIconButton(label = if (hasNote) "Edit note" else "Add note", onClick = onEdit, colors = iconColors) {
                 Icon(
                     if (hasNote) Icons.Default.Edit else Icons.Default.AddComment,
                     contentDescription = if (hasNote) "Edit note" else "Add note"
                 )
             }
             Box {
-                IconButton(onClick = { onShowMenu(true) }, colors = iconColors) {
+                TooltipIconButton(label = "More options", onClick = { onShowMenu(true) }, colors = iconColors) {
                     Icon(Icons.Default.MoreVert, contentDescription = "More options")
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { onShowMenu(false) }) {
@@ -411,6 +427,7 @@ private fun PhotoNoteSummary(note: String, onEdit: () -> Unit) {
 internal fun PhotoNoteEditor(editor: NoteEditorState, autoFocus: Boolean = true) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val compact = isLargeTextScale()
     val dictate = rememberDictation("Describe this photo") { spoken ->
         editor.insertInline(spoken)
         focusRequester.requestFocus()
@@ -430,7 +447,7 @@ internal fun PhotoNoteEditor(editor: NoteEditorState, autoFocus: Boolean = true)
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .heightIn(min = 112.dp, max = 220.dp)
+                .heightIn(min = if (compact) 72.dp else 112.dp, max = 220.dp)
                 .focusRequester(focusRequester),
             label = { Text("Photo note") },
             placeholder = { Text("What does this photo show? Add observations, issues or actions…") },
@@ -444,9 +461,10 @@ internal fun PhotoNoteEditor(editor: NoteEditorState, autoFocus: Boolean = true)
                 }
             } else null
         )
-        NoteQuickInsertRow(editor, contentPadding = PaddingValues(horizontal = 16.dp))
+        // At large text sizes the chips move into the toolbar's Insert menu.
+        if (!compact) NoteQuickInsertRow(editor, contentPadding = PaddingValues(horizontal = 16.dp))
         HorizontalDivider()
-        NoteFormattingToolbar(editor, onDictate = dictate)
+        NoteFormattingToolbar(editor, onDictate = dictate, showInsertMenu = compact)
     }
 }
 
@@ -465,6 +483,8 @@ private fun ZoomableImage(model: Any?, modifier: Modifier = Modifier) {
 
     Box(
         modifier = modifier
+            // A zoomed photo stays inside its area instead of drawing over the top bar's buttons.
+            .clipToBounds()
             .onSizeChanged { size = it }
             .pointerInput(model) {
                 detectTapGestures(
