@@ -1,5 +1,6 @@
 package com.fearmikey.projectreporter.ui.viewmodel
 
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fearmikey.projectreporter.data.entity.NoteEntity
@@ -8,6 +9,10 @@ import com.fearmikey.projectreporter.data.entity.ProjectEntity
 import com.fearmikey.projectreporter.data.model.ExportFormat
 import com.fearmikey.projectreporter.data.model.ExportOptions
 import com.fearmikey.projectreporter.data.model.ReportBranding
+import com.fearmikey.projectreporter.data.repository.NoteDraft
+import com.fearmikey.projectreporter.data.repository.NoteDraftRestore
+import com.fearmikey.projectreporter.data.repository.NoteDraftStore
+import com.fearmikey.projectreporter.data.repository.NoteDrafts
 import com.fearmikey.projectreporter.data.repository.ReportRepository
 import com.fearmikey.projectreporter.data.repository.SettingsRepository
 import com.fearmikey.projectreporter.util.PdfExportService
@@ -21,8 +26,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.*
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -34,7 +37,8 @@ class ReportViewModel @Inject constructor(
     private val wordExportService: WordExportService,
     private val notificationService: com.fearmikey.projectreporter.util.NotificationService,
     private val photoGalleryService: PhotoGalleryService,
-    private val photoShareService: PhotoShareService
+    private val photoShareService: PhotoShareService,
+    private val noteDraftStore: NoteDraftStore
 ) : ViewModel() {
 
     private val _projectId = MutableStateFlow<String?>(null)
@@ -84,6 +88,37 @@ class ReportViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    /**
+     * An unsaved note draft of this project left by a closed or killed app, with the note it
+     * belongs to (read from the database, so it's never matched against a not-yet-loaded list).
+     */
+    val draftToRestore: StateFlow<NoteDraftRestore?> = _projectId
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null)
+            else combine(noteDraftStore.draft, repository.getNotesForProject(id)) { draft, notes ->
+                NoteDrafts.restoreTarget(draft, id, notes)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Saves the open note editor's text ([noteId] null = new note) so it survives the app being killed. */
+    fun saveNoteDraft(noteId: Long?, content: String, initialContent: String) {
+        val id = _projectId.value ?: return
+        if (NoteDrafts.shouldKeep(content, initialContent)) {
+            noteDraftStore.save(NoteDraft(id, noteId, content))
+        } else if (NoteDrafts.isFor(noteDraftStore.draft.value, id, noteId)) {
+            noteDraftStore.clear()
+        }
+    }
+
+    /** True while this project has an unsaved note draft in the store. */
+    fun hasNoteDraft(): Boolean = noteDraftStore.draft.value?.projectId.let { it != null && it == _projectId.value }
+
+    /** The note editor was saved, discarded or closed: its draft is no longer needed. */
+    fun clearNoteDraft() {
+        noteDraftStore.clear()
+    }
+
     fun setProjectId(id: String) {
         _projectId.value = id
     }
@@ -99,16 +134,20 @@ class ReportViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Adds a photo the in-app camera took. Its time is the shutter press, not the moment it's
+     * saved (a note can be added in review first).
+     */
     fun addPhoto(uri: String, annotation: String = "") {
         val id = _projectId.value ?: return
         viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            val timestampStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(now))
+            val capturedAt = photoGalleryService.cameraCaptureTime(uri.toUri())
+                ?: System.currentTimeMillis()
             val photo = PhotoEntity(
                 projectId = id,
                 imageUri = uri,
-                timestampOverlay = timestampStr,
-                timestamp = now,
+                timestampOverlay = PhotoGalleryFiles.formatTimestamp(capturedAt),
+                timestamp = capturedAt,
                 annotation = annotation
             )
             repository.insertPhoto(photo)
@@ -117,7 +156,8 @@ class ReportViewModel @Inject constructor(
 
     /**
      * Copies photos picked from the gallery into the app and adds them to this project, keeping
-     * the picker's order. Each photo keeps its EXIF capture time (import time when it has none).
+     * the picker's order. Each photo keeps its EXIF capture time, else the file's date; with
+     * neither it gets the import time and is labeled "Imported".
      */
     fun importPhotos(uris: List<android.net.Uri>) {
         val id = _projectId.value ?: return
@@ -132,7 +172,8 @@ class ReportViewModel @Inject constructor(
                             imageUri = photo.uri.toString(),
                             timestampOverlay = PhotoGalleryFiles.formatTimestamp(photo.capturedAt),
                             timestamp = photo.capturedAt,
-                            annotation = ""
+                            annotation = "",
+                            captureTimeUnknown = !photo.captureTimeKnown
                         )
                     )
                     imported++

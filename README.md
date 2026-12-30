@@ -47,15 +47,15 @@ ProjectReporter is an Android application designed for site engineers to documen
 - Project Management: Organize and edit site visits by project ID, name, and engineer details.
 - Multimedia Documentation: Capture and attach photos directly to project reports with configurable photo watermarks (Timestamp, GPS, Project Details), import photos from the gallery, save photos back to it (one or a whole selection), and share one or several photos with other apps through the system share sheet.
 - Custom Branding: Company logo upload support with dynamic color scheme extraction using AndroidX Palette.
-- Annotation & Rich Notes: Add detailed notes with interactive bullet lists, numbered lists, checklists, and undo/redo support.
+- Annotation & Rich Notes: Add detailed notes with interactive bullet lists, numbered lists, checklists, and undo/redo support. Unsaved note text is kept as a draft and comes back if the app is closed.
 - Export Capabilities & Notifications: Generate professional PDF and Word (.docx) reports with completion notifications and quick download folder access.
-- Data Backup & Restore: Full JSON and media ZIP export/import for complete cross-device data backup.
+- Data Backup & Restore: Full JSON and media ZIP export/import for complete cross-device data backup. Restore merges: it only adds the reports, photos and notes the phone doesn't have, never overwrites or deletes anything on the phone, and keeps your current settings.
 - Flexible Role Customization: Role-aware field labeling tailored for engineers, site inspectors, architects, or custom titles.
 - Data Persistence: Local database storage using Room for offline access.
 - User Profiles: Maintain inspector information for consistent report headers.
 - Accessible Dynamic Themes: Custom Material 3 theme engine with WCAG 2.x AA/AAA color contrast validation, High Contrast mode, and AMOLED dark mode.
 - Tactile Feedback: System-integrated haptic responses for selection, deletion, and restoration actions.
-- Recycle Bin: Safety mechanism for deleted reports.
+- Recycle Bin: Safety mechanism for deleted reports. Deleting forever (or the automatic 30-day cleanup) also removes the photo files.
 - Optimized Performance: Memory-cached image loading with Coil, lifecycle-aware state collection, and predictive back navigation support.
 - Fast Scrolling: Accurate, auto-hiding scroll bars on every scrollable screen; drag the thumb to jump through long project lists and reports.
 

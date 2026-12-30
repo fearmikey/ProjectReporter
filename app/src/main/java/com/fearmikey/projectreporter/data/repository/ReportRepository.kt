@@ -51,11 +51,23 @@ interface ReportRepository {
     fun getDeletedPhotosForProject(projectId: String): Flow<List<PhotoEntity>>
     fun getDeletedNotesForProject(projectId: String): Flow<List<NoteEntity>>
     suspend fun purgeDeletedItemsForProject(projectId: String)
+
+    // Backup restore (adds missing rows only; see BackupMerge)
+    suspend fun getAllProjectIds(): Set<String>
+    suspend fun getAllPhotosDirect(): List<PhotoEntity>
+    suspend fun getAllNotesDirect(): List<NoteEntity>
+    suspend fun applyRestore(
+        projects: List<ProjectEntity>,
+        photos: List<PhotoEntity>,
+        notes: List<NoteEntity>,
+        photoUriRepairs: Map<Long, String>
+    )
 }
 
 @Singleton
 class ReportRepositoryImpl @Inject constructor(
-    private val reportDao: ReportDao
+    private val reportDao: ReportDao,
+    private val photoFiles: PhotoFileStore
 ) : ReportRepository {
     override fun getAllProjects(): Flow<List<ProjectEntity>> = reportDao.getAllProjects()
 
@@ -86,8 +98,12 @@ class ReportRepositoryImpl @Inject constructor(
     override suspend fun restoreProject(project: ProjectEntity) =
         reportDao.updateProject(project.copy(isDeleted = false, deletedTimestamp = null))
 
-    override suspend fun deleteProjectPermanently(project: ProjectEntity) =
+    override suspend fun deleteProjectPermanently(project: ProjectEntity) {
+        // The delete cascades to every photo of the project, so collect their files first.
+        val photos = reportDao.getAllPhotosForProjectDirect(project.projectId)
         reportDao.deleteProjectPermanently(project)
+        deleteFilesOf(photos)
+    }
 
     override fun getPhotosForProject(projectId: String): Flow<List<PhotoEntity>> =
         reportDao.getPhotosForProject(projectId)
@@ -104,8 +120,10 @@ class ReportRepositoryImpl @Inject constructor(
     override suspend fun restorePhoto(photo: PhotoEntity) =
         reportDao.updatePhoto(photo.copy(isDeleted = false, deletedTimestamp = null))
 
-    override suspend fun deletePhotoPermanently(photo: PhotoEntity) =
+    override suspend fun deletePhotoPermanently(photo: PhotoEntity) {
         reportDao.deletePhotoPermanently(photo)
+        deleteFilesOf(listOf(photo))
+    }
 
     override fun getNotesForProject(projectId: String): Flow<List<NoteEntity>> =
         reportDao.getNotesForProject(projectId)
@@ -144,9 +162,11 @@ class ReportRepositoryImpl @Inject constructor(
         reportDao.getDeletedProjects()
 
     override suspend fun purgeOldDeletedItems(threshold: Long) {
+        val photos = reportDao.getPhotosToPurge(threshold)
         reportDao.purgeDeletedPhotos(threshold)
         reportDao.purgeDeletedNotes(threshold)
         reportDao.purgeDeletedProjects(threshold)
+        deleteFilesOf(photos)
     }
 
     override fun getDeletedPhotosForProject(projectId: String): Flow<List<PhotoEntity>> =
@@ -156,7 +176,34 @@ class ReportRepositoryImpl @Inject constructor(
         reportDao.getDeletedNotesForProject(projectId)
 
     override suspend fun purgeDeletedItemsForProject(projectId: String) {
+        val photos = reportDao.getDeletedPhotosForProjectDirect(projectId)
         reportDao.purgeDeletedPhotosForProject(projectId)
         reportDao.purgeDeletedNotesForProject(projectId)
+        deleteFilesOf(photos)
     }
+
+    /**
+     * Deletes the image files of photo rows that were just removed for good. A file still
+     * referenced by another row is kept.
+     */
+    private suspend fun deleteFilesOf(photos: List<PhotoEntity>) {
+        photos.map { it.imageUri }.distinct().forEach { uri ->
+            if (uri.isNotBlank() && reportDao.countPhotosWithUri(uri) == 0) {
+                photoFiles.deletePhotoFile(uri)
+            }
+        }
+    }
+
+    override suspend fun getAllProjectIds(): Set<String> = reportDao.getAllProjectIds().toSet()
+
+    override suspend fun getAllPhotosDirect(): List<PhotoEntity> = reportDao.getAllPhotosDirect()
+
+    override suspend fun getAllNotesDirect(): List<NoteEntity> = reportDao.getAllNotesDirect()
+
+    override suspend fun applyRestore(
+        projects: List<ProjectEntity>,
+        photos: List<PhotoEntity>,
+        notes: List<NoteEntity>,
+        photoUriRepairs: Map<Long, String>
+    ) = reportDao.applyRestore(projects, photos, notes, photoUriRepairs)
 }

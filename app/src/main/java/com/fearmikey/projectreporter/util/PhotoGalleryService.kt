@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
 import androidx.core.net.toUri
@@ -18,8 +19,11 @@ import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** A gallery photo copied into the app's own storage, ready to be added to a project. */
-data class ImportedPhoto(val uri: Uri, val capturedAt: Long)
+/**
+ * A gallery photo copied into the app's own storage, ready to be added to a project.
+ * [captureTimeKnown] is false when [capturedAt] is only the import time.
+ */
+data class ImportedPhoto(val uri: Uri, val capturedAt: Long, val captureTimeKnown: Boolean = true)
 
 /**
  * Imports photos from, and saves photos to, the device gallery.
@@ -35,7 +39,8 @@ class PhotoGalleryService @Inject constructor(
 
     /**
      * Copies a picked photo into the app's photo folder (the picker's grant is temporary, so the
-     * report must own its copy). The capture time comes from EXIF when present, else now.
+     * report must own its copy). The capture time comes from EXIF, else the file's date from the
+     * picker (DATE_TAKEN / modified date), else it's the import time, flagged as unknown.
      * Imported photos are not watermarked: the app didn't take them.
      */
     suspend fun importPhoto(source: Uri): Result<ImportedPhoto> = withContext(Dispatchers.IO) {
@@ -52,7 +57,9 @@ class PhotoGalleryService @Inject constructor(
                 file.delete()
                 throw e
             }
-            ImportedPhoto(Uri.fromFile(file), readCaptureTime(file) ?: System.currentTimeMillis())
+            val (dateTaken, dateModified) = queryFileDates(source)
+            val time = PhotoGalleryFiles.importCaptureTime(readCaptureTime(file), dateTaken, dateModified, System.currentTimeMillis())
+            ImportedPhoto(Uri.fromFile(file), time.millis, time.known)
         }.onFailure { Log.e(TAG, "Photo import failed", it) }
     }
 
@@ -93,6 +100,34 @@ class PhotoGalleryService @Inject constructor(
         val path = uri.path ?: return null
         return File(path).takeIf { it.exists() }?.inputStream()
     }
+
+    /**
+     * Shutter time of a photo the in-app camera just saved: from its file name (set at the
+     * shutter press), else its EXIF capture time. Null when neither is available.
+     */
+    suspend fun cameraCaptureTime(uri: Uri): Long? = withContext(Dispatchers.IO) {
+        val name = uri.lastPathSegment.orEmpty()
+        PhotoGalleryFiles.shutterTimeFromFileName(name)
+            ?: uri.path?.let { path -> File(path).takeIf { it.exists() }?.let(::readCaptureTime) }
+    }
+
+    /**
+     * The picked item's dates as its provider reports them: MediaStore DATE_TAKEN (ms) and the
+     * modified date (documents: ms; MediaStore: seconds). Nulls when the provider has neither.
+     */
+    private fun queryFileDates(source: Uri): Pair<Long?, Long?> = runCatching {
+        context.contentResolver.query(source, null, null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            fun long(column: String): Long? {
+                val index = cursor.getColumnIndex(column)
+                return if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
+            }
+            val taken = long(MediaStore.MediaColumns.DATE_TAKEN)
+            val modified = long(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                ?: long(MediaStore.MediaColumns.DATE_MODIFIED)?.times(1000)
+            taken to modified
+        }
+    }.onFailure { Log.w(TAG, "Couldn't read the picked photo's dates", it) }.getOrNull() ?: (null to null)
 
     private fun readCaptureTime(file: File): Long? = runCatching {
         val exif = ExifInterface(file)
