@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - **Share or open a report right away:** after a PDF or Word export, a message at the bottom of the project screen names the file and has **Share** and **Open** buttons (the notification stays too).
 - **Report page size:** Settings → General → Report Page Size picks Letter or A4 for PDF and Word reports. Until you choose, it follows your region (Letter in the US, Canada, Mexico and the Philippines, A4 elsewhere).
+- **Swipe between photos:** the photo viewer now swipes left and right through the report's photos in the same order as the project screen (notes are skipped), with a counter such as "14 of 60" at the top. Share, Save to gallery and Delete act on the photo on screen; after a delete the viewer moves on to the next photo and closes when none are left. Swiping pauses while a photo is zoomed in or its note is being edited, and zoom resets on the next photo.
 - **Send a backup off the phone:** after **Export Data Backup** finishes, **Send to another app** opens the share sheet with the backup zip, so you can keep a copy in Google Drive, email, Nextcloud or another app.
 
 ### Changed
@@ -34,6 +35,8 @@ All notable changes to this project will be documented in this file.
 - **Deleted photos free their space:** Deleting a photo forever, emptying a Recycle Bin, the automatic 30-day cleanup and deleting a report forever now also delete the photo files, not just the database rows.
 - **GPS watermark asks for location:** Turning on the GPS watermark now asks for location access and only turns on when it's granted. If Android won't ask again, the app explains why and opens App settings. Without location access, photos no longer get "Location unavailable" burned in.
 - **Photo times:** A camera photo's time is now when the shutter was pressed, not when it was saved after adding a note. Imported photos without an EXIF date use the file's date; with no date at all they're labeled "Imported <time>" instead of "Captured".
+- **Shared report name:** sharing a PDF or Word report from the export message showed the file as a number (such as "1000000023") in the share sheet and in some receiving apps on Android 14. The report is now shared under its real name, such as `Project_2026-12-29.pdf`.
+- **"Imported" in Word and PDF reports:** imported photos with no known capture time printed "Captured <time>" in Word reports and in the PDF's one-photo-per-row layout. Both now say "Imported <time>", like the photo viewer. The PDF's photo grid adds "Imported" in front of such times too.
 - **Restore file picker:** Restore only offers .zip files, and choosing a file that isn't a ProjectReporter backup shows a plain explanation instead of a raw error.
 - **Note drafts survive:** A note being written is saved as you type. If the app is closed or killed, the note editor reopens with the text and says "Draft restored".
 - **Logo thumbnail:** Replacing the company logo now updates the thumbnail in Settings right away instead of showing the previous logo.

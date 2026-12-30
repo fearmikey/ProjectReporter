@@ -2,7 +2,10 @@ package com.fearmikey.projectreporter.ui.component
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,9 +57,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +71,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -80,29 +86,61 @@ import coil.compose.AsyncImage
 import com.fearmikey.projectreporter.data.entity.PhotoEntity
 
 /**
- * Full-screen photo viewer with a pinch / double-tap zoomable image and a note panel.
+ * Full-screen photo viewer: swipe left / right between the report's photos (same order as the
+ * report grid, notes left out), pinch / double-tap zoom, and a note panel for the photo shown.
+ *
+ * Swiping is off while the photo is zoomed in or its note is being edited, and the zoom resets
+ * when another photo comes up. The top bar's counter ("14 of 60"), menu actions and note panel
+ * always act on the photo on screen.
  *
  * The note is edited in a draft and only written to the database when the user taps
  * **Done**, presses back, or closes the viewer — never on every keystroke.
  *
- * @param onSaveNote called with the trimmed note text when it has changed.
- * @param onDelete moves the photo to the Recycle Bin.
+ * @param photos the photos to page through, in grid order.
+ * @param currentPhotoId the photo on screen; the caller keeps it (saveable) so rotation keeps the page.
+ * @param onCurrentPhotoChange called when a swipe brings up another photo.
+ * @param onSaveNote called with the photo and the trimmed note text when it has changed.
+ * @param onDelete moves the photo to the Recycle Bin; `nextPhotoId` is the neighbor to show next,
+ *   or null when it was the last photo (the viewer should close).
  * @param onSaveToGallery saves a copy of the photo to the device gallery.
  * @param onShare opens the system share sheet for the photo.
  */
 @Composable
 fun PhotoDetailDialog(
-    photo: PhotoEntity,
+    photos: List<PhotoEntity>,
+    currentPhotoId: Long,
+    onCurrentPhotoChange: (Long) -> Unit,
     onDismiss: () -> Unit,
-    onSaveNote: (String) -> Unit,
-    onDelete: () -> Unit,
-    onSaveToGallery: () -> Unit = {},
-    onShare: () -> Unit = {}
+    onSaveNote: (PhotoEntity, String) -> Unit,
+    onDelete: (photo: PhotoEntity, nextPhotoId: Long?) -> Unit,
+    onSaveToGallery: (PhotoEntity) -> Unit = {},
+    onShare: (PhotoEntity) -> Unit = {}
 ) {
+    if (photos.isEmpty()) return
+    val ids = photos.map { it.photoId }
+    val pagerState = rememberPagerState(initialPage = PhotoViewerLogic.pageFor(ids, currentPhotoId)) { photos.size }
+    val pageIndex = pagerState.currentPage.coerceIn(0, photos.lastIndex)
+    val photo = photos[pageIndex]
+
+    // Tell the caller which photo is on screen (it saves it, so rotation reopens the same one).
+    LaunchedEffect(photo.photoId) {
+        if (photo.photoId != currentPhotoId) onCurrentPhotoChange(photo.photoId)
+    }
+    // Safety net when the list changes under the viewer (a delete, an Undo): stay on the same photo.
+    val latestCurrentId by rememberUpdatedState(currentPhotoId)
+    LaunchedEffect(ids) {
+        val wanted = ids.indexOf(latestCurrentId)
+        if (wanted >= 0 && wanted != pagerState.currentPage && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(wanted)
+        }
+    }
+
     var isEditing by rememberSaveable(photo.photoId) { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showRemoveNoteConfirm by rememberSaveable { mutableStateOf(false) }
+    // Zoom of the photo on screen; a new photo always starts unzoomed.
+    var zoom by remember(photo.photoId) { mutableStateOf(PhotoZoom.NONE) }
 
     // A fresh draft is created each time editing starts and discarded when it ends.
     val editor: NoteEditorState? = if (isEditing) {
@@ -112,7 +150,7 @@ fun PhotoDetailDialog(
     fun commitDraft() {
         val draft = editor ?: return
         val text = draft.text.trimEnd()
-        if (text != photo.annotation) onSaveNote(text)
+        if (text != photo.annotation) onSaveNote(photo, text)
         isEditing = false
     }
 
@@ -136,6 +174,7 @@ fun PhotoDetailDialog(
             val panelMaxHeight = maxHeight * 0.65f
             Column(modifier = Modifier.fillMaxSize()) {
                 PhotoTopBar(
+                    counter = PhotoViewerLogic.counterLabel(pageIndex, photos.size),
                     timestamp = photo.timeLabel,
                     isEditing = isEditing,
                     editor = editor,
@@ -147,16 +186,28 @@ fun PhotoDetailDialog(
                     onEdit = { isEditing = true },
                     onRemoveNote = { showRemoveNoteConfirm = true },
                     onDelete = { showDeleteConfirm = true },
-                    onSaveToGallery = onSaveToGallery,
-                    onShare = onShare
+                    onSaveToGallery = { onSaveToGallery(photo) },
+                    onShare = { onShare(photo) }
                 )
 
-                ZoomableImage(
-                    model = photo.imageUri,
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                )
+                        .fillMaxWidth(),
+                    userScrollEnabled = PhotoViewerLogic.canSwipe(isEditing, zoom.isZoomed, photos.size),
+                    pageSpacing = 16.dp,
+                    key = { index -> photos[index].photoId }
+                ) { index ->
+                    val pagePhoto = photos[index]
+                    val isCurrent = pagePhoto.photoId == photo.photoId
+                    ZoomableImage(
+                        model = pagePhoto.imageUri,
+                        zoom = if (isCurrent) zoom else PhotoZoom.NONE,
+                        onZoomChange = { if (isCurrent) zoom = it },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
 
                 Surface(
                     modifier = Modifier
@@ -195,7 +246,7 @@ fun PhotoDetailDialog(
             confirmButton = {
                 TextButton(onClick = {
                     showRemoveNoteConfirm = false
-                    onSaveNote("")
+                    onSaveNote(photo, "")
                 }) { Text("Remove") }
             },
             dismissButton = {
@@ -213,7 +264,7 @@ fun PhotoDetailDialog(
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
-                    onDelete()
+                    onDelete(photo, PhotoViewerLogic.neighborAfterDelete(ids, photo.photoId))
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
@@ -225,6 +276,7 @@ fun PhotoDetailDialog(
 
 @Composable
 private fun PhotoTopBar(
+    counter: String,
     timestamp: String,
     isEditing: Boolean,
     editor: NoteEditorState?,
@@ -258,7 +310,12 @@ private fun PhotoTopBar(
         val showTitles = !(isEditing && isLargeTextScale())
         Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
             if (showTitles) Text(
-                if (isEditing) "Photo note" else "Photo",
+                // "14 of 60" when there are several photos to swipe through.
+                when {
+                    isEditing -> "Photo note"
+                    counter.isNotEmpty() -> counter
+                    else -> "Photo"
+                },
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
@@ -468,44 +525,55 @@ internal fun PhotoNoteEditor(editor: NoteEditorState, autoFocus: Boolean = true)
     }
 }
 
-/** Image with pinch-to-zoom, panning while zoomed, and double-tap to toggle zoom. */
+/**
+ * Image with pinch-to-zoom, panning while zoomed, and double-tap to toggle zoom. The zoom lives
+ * with the caller ([zoom] / [onZoomChange]) so the pager can turn swiping off while zoomed in.
+ * A one-finger drag is only taken while zoomed; otherwise it is left to the pager.
+ */
 @Composable
-private fun ZoomableImage(model: Any?, modifier: Modifier = Modifier) {
-    var scale by remember(model) { mutableFloatStateOf(1f) }
-    var offset by remember(model) { mutableStateOf(Offset.Zero) }
+private fun ZoomableImage(
+    model: Any?,
+    zoom: PhotoZoom,
+    onZoomChange: (PhotoZoom) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var size by remember { mutableStateOf(IntSize.Zero) }
-
-    fun clamp(raw: Offset, s: Float): Offset {
-        val maxX = size.width * (s - 1f) / 2f
-        val maxY = size.height * (s - 1f) / 2f
-        return Offset(raw.x.coerceIn(-maxX, maxX), raw.y.coerceIn(-maxY, maxY))
-    }
+    val currentZoom by rememberUpdatedState(zoom)
+    val updateZoom by rememberUpdatedState(onZoomChange)
 
     Box(
         modifier = modifier
             // A zoomed photo stays inside its area instead of drawing over the top bar's buttons.
             .clipToBounds()
             .onSizeChanged { size = it }
-            .pointerInput(model) {
+            .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { tap ->
-                        if (scale > 1f) {
-                            scale = 1f
-                            offset = Offset.Zero
-                        } else {
-                            val target = 2.5f
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            scale = target
-                            offset = clamp((center - tap) * (target - 1f), target)
-                        }
+                        updateZoom(currentZoom.doubleTap(tap.x, tap.y, size.width.toFloat(), size.height.toFloat()))
                     }
                 )
             }
-            .pointerInput(model) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val newScale = (scale * zoom).coerceIn(1f, 5f)
-                    scale = newScale
-                    offset = if (newScale > 1f) clamp(offset + pan, newScale) else Offset.Zero
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        if (event.changes.any { it.isConsumed }) break
+                        val fingers = event.changes.count { it.pressed }
+                        if (fingers >= 2 || currentZoom.isZoomed) {
+                            val zoomChange = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            if (zoomChange != 1f || pan != Offset.Zero) {
+                                updateZoom(
+                                    currentZoom.transform(
+                                        pan.x, pan.y, zoomChange,
+                                        size.width.toFloat(), size.height.toFloat()
+                                    )
+                                )
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
                 }
             },
         contentAlignment = Alignment.Center
@@ -516,10 +584,10 @@ private fun ZoomableImage(model: Any?, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer(
-                    scaleX = scale,
-                    scaleY = scale,
-                    translationX = offset.x,
-                    translationY = offset.y
+                    scaleX = zoom.scale,
+                    scaleY = zoom.scale,
+                    translationX = zoom.offsetX,
+                    translationY = zoom.offsetY
                 ),
             contentScale = ContentScale.Fit
         )

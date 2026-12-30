@@ -113,4 +113,41 @@ class ReportExportRulesTest {
         assertEquals("ProjectReporter_Backup.zip", BackupShare.shareFileName(null))
         assertEquals("ProjectReporter_Backup.zip", BackupShare.shareFileName(" "))
     }
+
+    @Test
+    fun reportShareNameKeepsTheDownloadsName() {
+        assertEquals("Project_2026-12-29.pdf", ReportShare.shareFileName("Project_2026-12-29.pdf", "pdf"))
+        // MediaStore's " (1)" for a taken name stays, so the copy matches the file in Downloads.
+        assertEquals("Project_2026-12-29 (1).docx", ReportShare.shareFileName("Project_2026-12-29 (1).docx", "docx"))
+        assertEquals("Site.pdf", ReportShare.shareFileName("Site.PDF", ".pdf"))
+        assertEquals("Site.pdf", ReportShare.shareFileName("Site", "pdf"))
+        assertEquals("a_b.pdf", ReportShare.shareFileName("a/b.pdf", "pdf"))
+        assertEquals("Report.pdf", ReportShare.shareFileName(null, "pdf"))
+        assertEquals("Report.docx", ReportShare.shareFileName(" .docx", "docx"))
+    }
+
+    private fun timedPhoto(overlay: String, unknown: Boolean) = PhotoEntity(
+        projectId = "p", imageUri = "file:///x.jpg", timestampOverlay = overlay,
+        annotation = "", captureTimeUnknown = unknown
+    )
+
+    @Test
+    fun exportCaptionSaysImportedWhenCaptureTimeIsUnknown() {
+        val known = timedPhoto("2026-12-29 12:59:00", unknown = false)
+        val imported = timedPhoto("2026-12-29 12:59:00", unknown = true)
+        assertEquals("Captured 2026-12-29 12:59:00", ReportExportRules.photoTimeCaption(known, includeTimestamp = true))
+        assertEquals("Imported 2026-12-29 12:59:00", ReportExportRules.photoTimeCaption(imported, includeTimestamp = true))
+        assertEquals("", ReportExportRules.photoTimeCaption(imported, includeTimestamp = false))
+        assertEquals("", ReportExportRules.photoTimeCaption(timedPhoto("", unknown = false), includeTimestamp = true))
+    }
+
+    @Test
+    fun compactGridCaptionStillMarksImports() {
+        val known = timedPhoto("2026-12-29 12:59:00", unknown = false)
+        val imported = timedPhoto("2026-12-29 12:59:00", unknown = true)
+        assertEquals("2026-12-29 12:59:00", ReportExportRules.compactPhotoTimeCaption(known, includeTimestamp = true))
+        assertEquals("Imported 2026-12-29 12:59:00", ReportExportRules.compactPhotoTimeCaption(imported, includeTimestamp = true))
+        assertEquals("", ReportExportRules.compactPhotoTimeCaption(known, includeTimestamp = false))
+        assertEquals("", ReportExportRules.compactPhotoTimeCaption(timedPhoto(" ", unknown = true), includeTimestamp = true))
+    }
 }

@@ -90,6 +90,15 @@ sealed class ReportItem {
         }
 }
 
+/** The report grid's items: photos and notes together, newest first. */
+internal fun reportGridItems(photos: List<PhotoEntity>, notes: List<NoteEntity>): List<ReportItem> =
+    (photos.map { ReportItem.Photo(it) } + notes.map { ReportItem.Note(it) })
+        .sortedByDescending { it.timestamp }
+
+/** Photos the viewer swipes through: the grid's photos in grid order, notes left out. */
+internal fun viewerPhotos(gridItems: List<ReportItem>): List<PhotoEntity> =
+    gridItems.filterIsInstance<ReportItem.Photo>().map { it.photo }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportDetailScreen(
@@ -114,10 +123,8 @@ fun ReportDetailScreen(
     var showSelectionMenu by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
 
-    val reportItems = remember(photos, notes) {
-        (photos.map { ReportItem.Photo(it) } + notes.map { ReportItem.Note(it) })
-            .sortedByDescending { it.timestamp }
-    }
+    val reportItems = remember(photos, notes) { reportGridItems(photos, notes) }
+    val photosToSwipe = remember(reportItems) { viewerPhotos(reportItems) }
 
     // Saveable, so a selection survives rotation.
     var isSelectionMode by rememberSaveable { mutableStateOf(false) }
@@ -223,9 +230,10 @@ fun ReportDetailScreen(
         }
     }
     var noteToEdit by remember { mutableStateOf<NoteEntity?>(null) }
-    // Tracked by id so the viewer always shows the latest saved note.
+    // The photo on screen in the viewer, tracked by id so it always shows the latest saved note.
+    // Saveable and updated on every swipe, so rotation keeps the viewer on the same photo.
     var photoIdToView by rememberSaveable { mutableStateOf<Long?>(null) }
-    val photoToView = photoIdToView?.let { id -> photos.find { it.photoId == id } }
+    val photoToView = photoIdToView?.let { id -> photosToSwipe.find { it.photoId == id } }
     val gridState = rememberLazyGridState()
     // Measured FAB stack height: the grid gets that much bottom padding so its last row can
     // scroll clear of the buttons.
@@ -617,17 +625,20 @@ fun ReportDetailScreen(
         )
     }
 
-    photoToView?.let { photo ->
+    photoToView?.let { current ->
         PhotoDetailDialog(
-            photo = photo,
+            photos = photosToSwipe,
+            currentPhotoId = current.photoId,
+            onCurrentPhotoChange = { photoIdToView = it },
             onDismiss = { photoIdToView = null },
-            onSaveNote = { viewModel.updateAnnotation(photo, it) },
-            onDelete = {
-                photoIdToView = null
+            onSaveNote = { photo, note -> viewModel.updateAnnotation(photo, note) },
+            onDelete = { photo, nextPhotoId ->
+                // Move on to the neighbor; the viewer closes when no photo is left.
+                photoIdToView = nextPhotoId
                 moveToRecycleBin(listOf(photo), emptyList())
             },
-            onSaveToGallery = { viewModel.savePhotoToGallery(photo) },
-            onShare = { viewModel.sharePhotos(listOf(photo)) }
+            onSaveToGallery = { photo -> viewModel.savePhotoToGallery(photo) },
+            onShare = { photo -> viewModel.sharePhotos(listOf(photo)) }
         )
     }
 

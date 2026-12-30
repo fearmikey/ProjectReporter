@@ -92,7 +92,8 @@
           "NoteEditingControls": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteEditingControls.kt",
           "NoteFormatter": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteFormatter.kt",
           "GpsWatermarkRow": "app/src/main/java/com/fearmikey/projectreporter/ui/component/GpsWatermarkRow.kt (Settings GPS watermark switch: requests location, explains, offers App settings)",
-          "PhotoDetailDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt",
+          "PhotoDetailDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt (full-screen viewer: HorizontalPager over the report's photos in grid order, \"14 of 60\" counter, zoom, note panel)",
+          "PhotoViewerLogic": "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoViewerLogic.kt (pure viewer rules: counter, open page, neighbor after delete, swipe gate, PhotoZoom pinch/pan/double-tap math)",
           "ExportResultSnackbar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportResultSnackbar.kt",
           "ExportSettings": "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportSettings.kt",
           "Scrollbar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/Scrollbar.kt",
@@ -120,6 +121,7 @@
         "BackupMessages": "app/src/main/java/com/fearmikey/projectreporter/util/BackupMessages.kt (BackupImportResult, NotABackupException, restore summary/error texts)",
         "CompanyLogo": "app/src/main/java/com/fearmikey/projectreporter/util/CompanyLogo.kt (logo file + versioned ?v= uri so cached thumbnails refresh)",
         "BackupShare": "app/src/main/java/com/fearmikey/projectreporter/util/BackupShare.kt",
+        "ReportShare": "app/src/main/java/com/fearmikey/projectreporter/util/ReportShare.kt (snackbar Share of an exported report: named copy in cache/shared_report via the FileProvider)",
         "PhotoWatermark": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoWatermark.kt",
         "LocationAccess": "app/src/main/java/com/fearmikey/projectreporter/util/LocationAccess.kt (location permission check, denial -> ask again / App settings)",
         "PhotoGalleryService": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryService.kt",
@@ -177,11 +179,12 @@
       ]
     },
     "photo_capture_and_watermarking": {
-      "description": "Capture photos via CameraX, stamp location/time watermarks, attach to projects, inspect photo details, and soft delete. A camera photo's time is the shutter press (the camera file name <millis>.jpg, else EXIF), not the save after review. The GPS watermark is only passed to the camera when location is granted. CameraX must stay at 1.5.2 or newer: older versions fail bindToLifecycle() on Android 17 cameras listing the SMPTE 2094-50 dynamic range profile (8192). Take Photo goes through ui/component/CameraAccess.kt (rememberCameraGate): asks for CAMERA when needed and, when refused, explains that gallery import and notes still work, with Try again or Open App settings.",
+      "description": "Capture photos via CameraX, stamp location/time watermarks, attach to projects, inspect photo details, and soft delete. A camera photo's time is the shutter press (the camera file name <millis>.jpg, else EXIF), not the save after review. The GPS watermark is only passed to the camera when location is granted. CameraX must stay at 1.5.2 or newer: older versions fail bindToLifecycle() on Android 17 cameras listing the SMPTE 2094-50 dynamic range profile (8192). Take Photo goes through ui/component/CameraAccess.kt (rememberCameraGate): asks for CAMERA when needed and, when refused, explains that gallery import and notes still work, with Try again or Open App settings. The photo viewer (PhotoDetailDialog) swipes between the report's photos with a HorizontalPager in the same order as the grid (ReportDetailScreen.reportGridItems / viewerPhotos; notes skipped), shows \"14 of 60\" in the top bar and opens at the tapped photo. ReportDetailScreen keeps the photo on screen in a saveable id (rotation keeps the page). Swiping is off while zoomed in or editing a note (PhotoViewerLogic.canSwipe); zoom (PhotoZoom) belongs to the photo on screen and resets on a page change; one-finger drags go to the pager unless zoomed. Share / Save to gallery / Delete act on the current page; Delete moves to PhotoViewerLogic.neighborAfterDelete (next, else previous, else close).",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraPreview.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoViewerLogic.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraAccess.kt"
       ],
       "viewmodel": [
@@ -252,7 +255,7 @@
       ]
     },
     "report_export": {
-      "description": "Export complete report (profile, notes, photos, custom branding) to PDF or Word (.docx) in Downloads as <Project name>_<yyyy-MM-dd>.pdf/.docx. Photos and notes are printed oldest first (ReportExportRules; the screen stays newest-first). Note markup (- / 1. / ☐ ☑) is parsed by NoteMarkup into real lists: Word numbering via WordNoteWriter, hanging-indent lists in the PDF. Page size Letter/A4 comes from SettingsRepository.reportPageSize (default by region: US/CA/MX/PH Letter). ReportViewModel.exportedReports drives a Share/Open snackbar (ExportResultSnackbar) next to the completion notification. Export complete report (profile, notes, photos, custom branding) to PDF or Word (.docx). The export dialog (ReportDetailScreen.ExportOptionsDialog) uses whole-row radio/checkbox targets, keeps the photos-per-page group in place (disabled for Word) and starts from the last choices, stored by util/ExportChoicePrefs.kt (SharedPreferences file export_choices, text codec ExportChoiceCodec).",
+      "description": "Export complete report (profile, notes, photos, custom branding) to PDF or Word (.docx) in Downloads as <Project name>_<yyyy-MM-dd>.pdf/.docx. Photos and notes are printed oldest first (ReportExportRules; the screen stays newest-first). Note markup (- / 1. / ☐ ☑) is parsed by NoteMarkup into real lists: Word numbering via WordNoteWriter, hanging-indent lists in the PDF. Page size Letter/A4 comes from SettingsRepository.reportPageSize (default by region: US/CA/MX/PH Letter). ReportViewModel.exportedReports drives a Share/Open snackbar (ExportResultSnackbar) next to the completion notification. Share sends a named copy (util/ReportShare.kt: cache/shared_report/<display name>, FileProvider uri, EXTRA_TITLE + ClipData label = file name), because the MediaStore Downloads uri ends in a number that Android 14's share sheet showed as the file name; Open still uses the MediaStore uri. Photo time captions come from ReportExportRules.photoTimeCaption (PhotoEntity.timeLabel: \"Captured …\" / \"Imported …\") in Word and the PDF's one-per-row layout, and compactPhotoTimeCaption (bare time, \"Imported …\" when unknown) in the PDF grid. Export complete report (profile, notes, photos, custom branding) to PDF or Word (.docx). The export dialog (ReportDetailScreen.ExportOptionsDialog) uses whole-row radio/checkbox targets, keeps the photos-per-page group in place (disabled for Word) and starts from the last choices, stored by util/ExportChoicePrefs.kt (SharedPreferences file export_choices, text codec ExportChoiceCodec).",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportResultSnackbar.kt",
@@ -272,6 +275,8 @@
         "app/src/main/java/com/fearmikey/projectreporter/util/NoteMarkup.kt",
         "app/src/main/java/com/fearmikey/projectreporter/util/WordNoteWriter.kt",
         "app/src/main/java/com/fearmikey/projectreporter/util/ExportedReport.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/ReportShare.kt",
+        "app/src/main/res/xml/file_paths.xml (shared_report cache path)",
         "app/src/main/java/com/fearmikey/projectreporter/util/OpenDownloadsActivity.kt",
         "app/src/main/java/com/fearmikey/projectreporter/data/repository/SettingsRepository.kt"
       ],
