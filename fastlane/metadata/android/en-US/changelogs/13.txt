@@ -1,0 +1,8 @@
+- Share or open a report right after export; files named after the job; Letter or A4
+- Swipe between photos in the viewer, with a counter
+- New and edit report details open as a full screen form
+- Restoring a backup no longer deletes newer photos and notes
+- Deleted photos free their space; GPS watermark asks for location
+- Correct photo times; reports list photos oldest first
+- Large-text layouts fixed on every screen; camera is optional
+- Camera works on Android 17 (CameraX 1.5.3)
