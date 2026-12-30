@@ -48,8 +48,8 @@ ProjectReporter is an Android application designed for site engineers to documen
 - Multimedia Documentation: Capture and attach photos directly to project reports with configurable photo watermarks (Timestamp, GPS, Project Details), import photos from the gallery, save photos back to it (one or a whole selection), and share one or several photos with other apps through the system share sheet.
 - Custom Branding: Company logo upload support with dynamic color scheme extraction using AndroidX Palette.
 - Annotation & Rich Notes: Add detailed notes with interactive bullet lists, numbered lists, checklists, and undo/redo support.
-- Export Capabilities & Notifications: Generate professional PDF and Word (.docx) reports with completion notifications and quick download folder access.
-- Data Backup & Restore: Full JSON and media ZIP export/import for complete cross-device data backup.
+- Export Capabilities & Notifications: Generate professional PDF and Word (.docx) reports in Letter or A4, named `<Project name>_<date>`, with photos and notes in capture order (oldest first), note lists and checklists as real Word lists, a Share / Open message right after the export, completion notifications and quick download folder access.
+- Data Backup & Restore: Full JSON and media ZIP export/import for complete cross-device data backup; after a backup, send the zip to Drive, email or another app to keep a copy off the phone.
 - Flexible Role Customization: Role-aware field labeling tailored for engineers, site inspectors, architects, or custom titles.
 - Data Persistence: Local database storage using Room for offline access.
 - User Profiles: Maintain inspector information for consistent report headers.

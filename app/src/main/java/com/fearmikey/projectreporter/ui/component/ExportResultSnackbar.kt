@@ -29,7 +29,9 @@ class ExportSnackbarVisuals(val report: ExportedReport) : SnackbarVisuals {
     override val message: String = "Saved ${report.displayName} to Downloads"
     override val actionLabel: String = "Open"
     override val withDismissAction: Boolean = true
-    override val duration: SnackbarDuration = SnackbarDuration.Long
+    // Stays until dismissed or replaced: the buttons are the point, and ten seconds is too short
+    // to read a long file name and decide (users with large fonts or a screen reader need longer).
+    override val duration: SnackbarDuration = SnackbarDuration.Indefinite
 }
 
 /**
