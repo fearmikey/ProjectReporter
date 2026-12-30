@@ -99,4 +99,63 @@ interface ReportDao {
     
     @Delete
     suspend fun deleteProjectPermanently(project: ProjectEntity)
+
+    // --- Photo file cleanup (rows about to be deleted for good) ---
+
+    /** Every photo of a project, active or in the Recycle Bin. */
+    @Query("SELECT * FROM photos WHERE projectId = :projectId")
+    suspend fun getAllPhotosForProjectDirect(projectId: String): List<PhotoEntity>
+
+    @Query("SELECT * FROM photos WHERE projectId = :projectId AND isDeleted = 1")
+    suspend fun getDeletedPhotosForProjectDirect(projectId: String): List<PhotoEntity>
+
+    /** Photos [purgeDeletedPhotos] and [purgeDeletedProjects] (via cascade) would remove. */
+    @Query(
+        "SELECT * FROM photos WHERE (isDeleted = 1 AND deletedTimestamp < :threshold) " +
+            "OR projectId IN (SELECT projectId FROM projects WHERE isDeleted = 1 AND deletedTimestamp < :threshold)"
+    )
+    suspend fun getPhotosToPurge(threshold: Long): List<PhotoEntity>
+
+    @Query("SELECT COUNT(*) FROM photos WHERE imageUri = :imageUri")
+    suspend fun countPhotosWithUri(imageUri: String): Int
+
+    // --- Backup restore (merge: never replaces existing rows) ---
+
+    @Query("SELECT projectId FROM projects")
+    suspend fun getAllProjectIds(): List<String>
+
+    @Query("SELECT * FROM photos")
+    suspend fun getAllPhotosDirect(): List<PhotoEntity>
+
+    @Query("SELECT * FROM notes")
+    suspend fun getAllNotesDirect(): List<NoteEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertProjectIfAbsent(project: ProjectEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertNewPhoto(photo: PhotoEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertNewNote(note: NoteEntity): Long
+
+    @Query("UPDATE photos SET imageUri = :imageUri WHERE photoId = :photoId")
+    suspend fun updatePhotoUri(photoId: Long, imageUri: String)
+
+    /**
+     * Adds restored rows in one transaction. Projects that already exist are left untouched
+     * (IGNORE, so no REPLACE and no cascade delete of their photos and notes).
+     */
+    @Transaction
+    suspend fun applyRestore(
+        projects: List<ProjectEntity>,
+        photos: List<PhotoEntity>,
+        notes: List<NoteEntity>,
+        photoUriRepairs: Map<Long, String>
+    ) {
+        projects.forEach { insertProjectIfAbsent(it) }
+        photos.forEach { insertNewPhoto(it) }
+        notes.forEach { insertNewNote(it) }
+        photoUriRepairs.forEach { (id, uri) -> updatePhotoUri(id, uri) }
+    }
 }

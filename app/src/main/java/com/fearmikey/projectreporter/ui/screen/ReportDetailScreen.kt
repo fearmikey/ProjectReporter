@@ -10,7 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -48,10 +47,12 @@ import com.fearmikey.projectreporter.data.entity.PhotoEntity
 import com.fearmikey.projectreporter.data.model.ExportFormat
 import com.fearmikey.projectreporter.data.model.ExportOptions
 import com.fearmikey.projectreporter.ui.component.CameraPreview
+import com.fearmikey.projectreporter.ui.component.ExportSnackbarVisuals
 import com.fearmikey.projectreporter.ui.component.NoteEditorDialog
 import com.fearmikey.projectreporter.ui.component.NoteFormatter
 import com.fearmikey.projectreporter.ui.component.rememberAppHaptics
 import com.fearmikey.projectreporter.ui.component.PhotoDetailDialog
+import com.fearmikey.projectreporter.ui.component.ReportScreenSnackbar
 import com.fearmikey.projectreporter.ui.component.ScrollbarMath
 import com.fearmikey.projectreporter.ui.component.StringSetSaver
 import com.fearmikey.projectreporter.ui.component.TooltipIconButton
@@ -60,6 +61,7 @@ import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.StatusBarContentFor
 import com.fearmikey.projectreporter.ui.viewmodel.ReportViewModel
 import com.fearmikey.projectreporter.ui.viewmodel.SettingsViewModel
+import com.fearmikey.projectreporter.util.LocationAccess
 import com.fearmikey.projectreporter.util.ExportChoiceCodec
 import com.fearmikey.projectreporter.util.ExportChoicePrefs
 import com.fearmikey.projectreporter.util.PhotoShareFiles
@@ -153,13 +155,18 @@ fun ReportDetailScreen(
 
     LaunchedEffect(Unit) {
         viewModel.pdfExportResult.collect { result ->
-            // Let the NotificationService handle the notification now
-            // But we can optionally show an error Toast if it fails
+            // Success is confirmed by the Share / Open snackbar below (and the notification).
             if (result.isFailure) {
                 Toast.makeText(context, "Export failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-            } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-                // Notification can't be shown, so confirm the export another way.
-                Toast.makeText(context, "Report saved to your Downloads folder", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.exportedReports.collect { report ->
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(ExportSnackbarVisuals(report))
             }
         }
     }
@@ -236,7 +243,7 @@ fun ReportDetailScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = { SnackbarHost(snackbarHostState) { data -> ReportScreenSnackbar(data) } },
             topBar = {
                 TopAppBar(
                     title = {
@@ -521,7 +528,8 @@ fun ReportDetailScreen(
                     onClose = { showCamera = false },
                     defaultFlashMode = themeSettings.defaultFlashMode,
                     watermarkTimestamp = themeSettings.watermarkTimestamp,
-                    watermarkGps = themeSettings.watermarkGps,
+                    // No location access: leave GPS off instead of printing "Location unavailable".
+                    watermarkGps = themeSettings.watermarkGps && LocationAccess.isGranted(context),
                     watermarkProjectDetails = themeSettings.watermarkProjectDetails,
                     projectName = project?.projectName ?: ""
                 )
@@ -529,15 +537,34 @@ fun ReportDetailScreen(
         }
     }
 
+    // A note draft left by a closed or killed app: reopen it once (says "Draft restored").
+    val draftToRestore by viewModel.draftToRestore.collectAsStateWithLifecycle()
+    var restoredDraftText by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(draftToRestore) {
+        val draft = draftToRestore
+        // hasNoteDraft() reads the store itself: a late emission after Save must not reopen it.
+        if (draft != null && !showNoteDialog && viewModel.hasNoteDraft()) {
+            noteToEdit = draft.note
+            restoredDraftText = draft.content
+            showNoteDialog = true
+        }
+    }
+
     if (showNoteDialog) {
         val editingNote = noteToEdit
         val closeNoteDialog = {
+            viewModel.clearNoteDraft()
             showNoteDialog = false
             noteToEdit = null
+            restoredDraftText = null
         }
         NoteEditorDialog(
             initialContent = editingNote?.content ?: "",
             createdAt = editingNote?.timestamp,
+            restoredDraft = restoredDraftText,
+            onDraftChange = { text ->
+                viewModel.saveNoteDraft(editingNote?.noteId, text, editingNote?.content ?: "")
+            },
             onDismiss = closeNoteDialog,
             onSave = { content ->
                 if (editingNote != null) {

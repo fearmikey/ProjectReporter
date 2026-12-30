@@ -12,6 +12,7 @@ import com.fearmikey.projectreporter.data.repository.ReportRepository
 import com.fearmikey.projectreporter.data.repository.SettingsRepository
 import com.fearmikey.projectreporter.data.repository.ThemeSettings
 import com.fearmikey.projectreporter.util.BackupImportResult
+import com.fearmikey.projectreporter.util.BackupMessages
 import com.fearmikey.projectreporter.util.BackupService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -93,7 +94,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val inputStream = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
             if (inputStream == null) {
-                _backupUiState.value = BackupUiState.Error("Failed to open backup file for reading.")
+                _backupUiState.value = BackupUiState.Error("Couldn't open the backup file. Try choosing it again.")
                 return@launch
             }
 
@@ -104,7 +105,7 @@ class SettingsViewModel @Inject constructor(
                         _backupUiState.value = BackupUiState.ImportSuccess(importResult)
                     },
                     onFailure = { error ->
-                        _backupUiState.value = BackupUiState.Error(error.localizedMessage ?: "Failed to import backup.")
+                        _backupUiState.value = BackupUiState.Error(BackupMessages.restoreError(error))
                     }
                 )
             }

@@ -1,8 +1,10 @@
 package com.fearmikey.projectreporter.ui.screen
 
+import android.content.ActivityNotFoundException
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,17 +50,23 @@ import coil.compose.AsyncImage
 import com.fearmikey.projectreporter.data.repository.AppTheme
 import com.fearmikey.projectreporter.data.repository.ColorSchemeOption
 import com.fearmikey.projectreporter.data.repository.FlashModeOption
+import com.fearmikey.projectreporter.ui.component.BackupSavedDialog
+import com.fearmikey.projectreporter.ui.component.GpsWatermarkRow
+import com.fearmikey.projectreporter.ui.component.ReportPageSizeSetting
 import com.fearmikey.projectreporter.ui.component.TooltipIconButton
 import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.previewColorScheme
 import com.fearmikey.projectreporter.ui.viewmodel.BackupUiState
 import com.fearmikey.projectreporter.ui.viewmodel.SettingsViewModel
+import com.fearmikey.projectreporter.util.BackupMessages
+import com.fearmikey.projectreporter.util.BackupShare
+import com.fearmikey.projectreporter.util.CompanyLogo
 import com.fearmikey.projectreporter.util.RoleLabels
-import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,13 +105,13 @@ fun SettingsScreen(
                         palette.getDarkVibrantColor(palette.getLightMutedColor(primaryColor))
                     )
 
-                    val logoFile = File(context.filesDir, "company_logo.png")
+                    val logoFile = CompanyLogo.file(context)
                     val outStream = FileOutputStream(logoFile)
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, outStream)
                     outStream.close()
 
-                    val savedUri = Uri.fromFile(logoFile).toString()
-                    viewModel.updateCompanyLogo(savedUri, primaryColor, secondaryColor)
+                    // Versioned uri: the row thumbnail and home screen reload the new logo.
+                    viewModel.updateCompanyLogo(CompanyLogo.versionedUri(logoFile), primaryColor, secondaryColor)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -110,10 +119,14 @@ fun SettingsScreen(
         }
     }
 
+    // Where the last backup was saved, for "Send to another app" after it finishes.
+    var lastBackupUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val backupScope = rememberCoroutineScope()
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri: Uri? ->
         if (uri != null) {
+            lastBackupUri = uri
             viewModel.exportBackup(uri)
         }
     }
@@ -170,7 +183,7 @@ fun SettingsScreen(
                     )
                     ListItem(
                         headlineContent = { Text("Restore Data Backup") },
-                        supportingContent = { Text("Import projects, notes, photos, and settings from a backup file") },
+                        supportingContent = { Text("Add reports, photos and notes from a backup (.zip) that aren't on this phone") },
                         leadingContent = { Icon(Icons.Default.Restore, contentDescription = null) },
                         modifier = Modifier.clickable { showConfirmRestoreDialog = true }
                     )
@@ -299,15 +312,10 @@ fun SettingsScreen(
                             )
                         }
                     )
-                    ListItem(
-                        headlineContent = { Text("GPS Location Watermark") },
-                        supportingContent = { Text("Burn latitude & longitude coordinates onto photos") },
-                        trailingContent = {
-                            Switch(
-                                checked = themeSettings.watermarkGps,
-                                onCheckedChange = { viewModel.setWatermarkGps(it) }
-                            )
-                        }
+                    // Asks for location before turning on (and explains / offers App settings if denied).
+                    GpsWatermarkRow(
+                        enabled = themeSettings.watermarkGps,
+                        onEnabledChange = { viewModel.setWatermarkGps(it) }
                     )
                     ListItem(
                         headlineContent = { Text("Project Details Watermark") },
@@ -335,6 +343,7 @@ fun SettingsScreen(
                         leadingContent = { Icon(Icons.Default.FlashOn, contentDescription = null) },
                         modifier = Modifier.clickable { showFlashModeDialog = true }
                     )
+                    ReportPageSizeSetting()
                     ListItem(
                         headlineContent = { Text("Re-open Onboarding") },
                         supportingContent = { Text("View introduction guide and update setup details") },
@@ -383,7 +392,7 @@ fun SettingsScreen(
                 title = { Text("Restore Backup?") },
                 text = {
                     Text(
-                        "Restoring a backup will import all projects, photos, notes, your profile, and preferences from the selected backup file. Existing data will be preserved and merged.",
+                        "Adds the reports, photos and notes from the backup that aren't on this phone. Nothing on this phone is overwritten or deleted, and your current settings are kept.",
                         modifier = Modifier.verticalScroll(rememberScrollState())
                     )
                 },
@@ -391,7 +400,7 @@ fun SettingsScreen(
                     Button(onClick = {
                         showConfirmRestoreDialog = false
                         importBackupLauncher.launch(
-                            arrayOf("application/zip", "application/x-zip-compressed", "application/json", "*/*")
+                            arrayOf("application/zip", "application/x-zip-compressed", "application/x-zip")
                         )
                     }) {
                         Text("Select Backup File")
@@ -460,17 +469,26 @@ fun SettingsScreen(
                 )
             }
             is BackupUiState.ExportSuccess -> {
-                AlertDialog(
-                    onDismissRequest = { viewModel.resetBackupUiState() },
-                    title = { Text("Backup Exported") },
-                    text = {
-                        Text("Successfully exported backup archive containing ${state.count} project(s) along with all photos, notes, profile details, and app settings.")
-                    },
-                    confirmButton = {
-                        Button(onClick = { viewModel.resetBackupUiState() }) {
-                            Text("OK")
+                BackupSavedDialog(
+                    projectCount = state.count,
+                    onSend = {
+                        val uri = lastBackupUri
+                        viewModel.resetBackupUiState()
+                        if (uri != null) backupScope.launch {
+                            BackupShare.createShareIntent(context, uri)
+                                .onSuccess { intent ->
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(context, "No app available to send the backup to", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                                .onFailure {
+                                    Toast.makeText(context, "Couldn't prepare the backup to send", Toast.LENGTH_LONG).show()
+                                }
                         }
-                    }
+                    },
+                    onDismiss = { viewModel.resetBackupUiState() }
                 )
             }
             is BackupUiState.ImportSuccess -> {
@@ -478,7 +496,7 @@ fun SettingsScreen(
                     onDismissRequest = { viewModel.resetBackupUiState() },
                     title = { Text("Backup Restored") },
                     text = {
-                        Text("Successfully restored ${state.result.projectsCount} project(s), ${state.result.photosCount} photo(s), and ${state.result.notesCount} note(s).")
+                        Text(BackupMessages.restoreSummary(state.result))
                     },
                     confirmButton = {
                         Button(onClick = { viewModel.resetBackupUiState() }) {

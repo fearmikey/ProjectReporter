@@ -136,7 +136,7 @@ fun PhotoDetailDialog(
             val panelMaxHeight = maxHeight * 0.65f
             Column(modifier = Modifier.fillMaxSize()) {
                 PhotoTopBar(
-                    timestamp = photo.timestampOverlay,
+                    timestamp = photo.timeLabel,
                     isEditing = isEditing,
                     editor = editor,
                     hasNote = photo.annotation.isNotBlank(),
@@ -268,7 +268,7 @@ private fun PhotoTopBar(
             if (showTitles && timestamp.isNotBlank()) {
                 // Wraps instead of cutting the time off ("Captured 2…") at large text sizes.
                 Text(
-                    "Captured $timestamp",
+                    timestamp, // "Captured …", or "Imported …" when the capture time is unknown
                     color = Color.White.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 3,

@@ -23,7 +23,7 @@ object DatabaseModule {
             ReportDatabase::class.java,
             "report_database"
         )
-            .addMigrations(ReportDatabase.MIGRATION_4_5, ReportDatabase.MIGRATION_5_6)
+            .addMigrations(*ReportDatabase.ALL_MIGRATIONS)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }

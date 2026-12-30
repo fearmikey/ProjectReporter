@@ -1,16 +1,14 @@
 package com.fearmikey.projectreporter.util
 
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
-import android.os.Environment
-import android.provider.MediaStore
 import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import com.fearmikey.projectreporter.data.entity.NoteEntity
+import com.fearmikey.projectreporter.data.model.ExportFormat
 import com.fearmikey.projectreporter.data.entity.PhotoEntity
 import com.fearmikey.projectreporter.data.entity.ProjectEntity
 import com.fearmikey.projectreporter.data.model.ExportOptions
@@ -48,20 +46,28 @@ class WordExportService @Inject constructor(
 
     private class EncodedImage(val bytes: ByteArray, val width: Int, val height: Int)
 
+    /**
+     * Builds the report and saves it to Downloads as `<Project name>_<yyyy-MM-dd>.docx`.
+     * Photos and notes are printed oldest first (see [ReportExportRules.photosInReportOrder]).
+     */
     suspend fun exportToDocx(
         project: ProjectEntity,
-        photos: List<PhotoEntity>,
-        notes: List<NoteEntity>,
+        allPhotos: List<PhotoEntity>,
+        allNotes: List<NoteEntity>,
         options: ExportOptions,
-        branding: ReportBranding = ReportBranding()
-    ): Result<Uri> = withContext(Dispatchers.IO) {
+        branding: ReportBranding = ReportBranding(),
+        pageSize: ReportPageSize = ReportPageSize.defaultFor(Locale.getDefault())
+    ): Result<ExportedReport> = withContext(Dispatchers.IO) {
+        val photos = ReportExportRules.photosInReportOrder(allPhotos)
+        val notes = ReportExportRules.notesInReportOrder(allNotes)
         try {
             XWPFDocument().use { document ->
+                WordNoteWriter.setPageSize(document, pageSize)
                 val brandHex = ReportBranding.toHex(branding.brandColor)
                 val accentHex = ReportBranding.toHex(branding.accentColor)
                 val tintHex = ReportBranding.toHex(branding.brandTint)
                 val dateStr = SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(Date(project.timestamp))
-                val projectLabel = project.displayProjectNumber?.let { "${project.projectName} · #$it" } ?: project.projectName
+                val projectLabel = ReportExportRules.projectLabel(project.projectName, project.displayProjectNumber)
                 val company = branding.companyName.trim()
 
                 buildHeader(document, branding, company, projectLabel, brandHex)
@@ -80,16 +86,15 @@ class WordExportService @Inject constructor(
                 }
 
                 // ---------- Project details table ----------
-                val role = branding.preparedByRole.trim()
-                val preparedBy = if (role.isNotEmpty()) "${project.engineerName} · $role" else project.engineerName
+                val preparedBy = ReportExportRules.preparedByValue(project.engineerName, branding.preparedByRole)
                 val fields = listOf(
                     "Project" to project.projectName,
                     "Project No." to (project.displayProjectNumber ?: ""),
                     "Client" to project.clientCompany,
                     "Point of Contact" to project.poc,
                     "POC Phone" to project.phoneNumber,
-                    "Prepared By" to preparedBy,
-                    RoleLabels.exportPhoneLabel(role) to project.engineerPhone,
+                    ReportExportRules.PREPARED_BY_LABEL to preparedBy,
+                    ReportExportRules.PHONE_LABEL to project.engineerPhone,
                     "Report Date" to dateStr,
                     "Photos" to photos.size.toString()
                 ).filter { it.second.isNotBlank() }
@@ -131,15 +136,23 @@ class WordExportService @Inject constructor(
                 // ---------- General notes ----------
                 if (options.includeNotes && notes.isNotEmpty()) {
                     addSectionHeading(document, "General Notes", brandHex)
-                    for (note in notes) {
+                    // Each note: its time, then its text with list markup as real Word lists.
+                    val noteWriter = WordNoteWriter(document)
+                    val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                    notes.forEachIndexed { index, note ->
+                        val blocks = NoteMarkup.parse(note.content)
+                        if (blocks.isEmpty()) return@forEachIndexed
                         document.createParagraph().apply {
-                            indentationLeft = 360
-                            indentationHanging = 240
-                            spacingAfter = 100
-                            addRun(this, "•", 10, bold = true, color = brandHex).addTab()
-                            val lines = note.content.trim().split("\n")
-                            val textRun = addRun(this, lines.first(), 10, color = TEXT_DARK)
-                            lines.drop(1).forEach { textRun.addBreak(); textRun.setText(it) }
+                            spacingBefore = if (index == 0) 0 else 200
+                            spacingAfter = 40
+                            addRun(this, timeFormat.format(Date(note.timestamp)), 8, bold = true, color = TEXT_MUTED)
+                            val ppr = ctp.pPr ?: ctp.addNewPPr()
+                            ppr.addNewKeepNext()
+                        }
+                        noteWriter.writeNote(blocks) { run ->
+                            run.fontFamily = FONT
+                            run.fontSize = 10
+                            run.color = TEXT_DARK
                         }
                     }
                 }
@@ -215,24 +228,9 @@ class WordExportService @Inject constructor(
                     }
                 }
 
-                // ---------- Save to MediaStore ----------
-                val idPart = project.displayProjectNumber?.let { "_$it" } ?: ""
-                val fileName = "Report${idPart}_${System.currentTimeMillis()}.docx"
-                val contentValues = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                }
-
-                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
-                if (uri != null) {
-                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                        document.write(outputStream)
-                    }
-                    Result.success(uri)
-                } else {
-                    Result.failure(Exception("Failed to create document URI"))
-                }
+                // ---------- Save to Downloads ----------
+                val fileName = ReportExportRules.exportFileName(project.projectName, System.currentTimeMillis(), "docx")
+                DownloadsWriter.save(context, fileName, ExportFormat.WORD) { document.write(it) }
             }
         } catch (e: Exception) {
             e.printStackTrace()

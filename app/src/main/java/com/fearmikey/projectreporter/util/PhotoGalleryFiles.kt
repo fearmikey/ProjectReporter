@@ -52,6 +52,34 @@ object PhotoGalleryFiles {
         }
     }
 
+    /** Times before this (2000-01-01 UTC) are treated as unset clocks, not real capture times. */
+    private const val MIN_PLAUSIBLE_TIME = 946_684_800_000L
+    private const val ONE_DAY = 24L * 60 * 60 * 1000
+
+    /** A photo's time and whether it is the real capture time (false: import time). */
+    data class CaptureTime(val millis: Long, val known: Boolean)
+
+    private fun plausible(value: Long?, now: Long): Long? =
+        value?.takeIf { it >= MIN_PLAUSIBLE_TIME && it <= now + ONE_DAY }
+
+    /**
+     * Time for an imported photo: EXIF capture time first, then the file's date as reported by
+     * the picker (MediaStore DATE_TAKEN, then its modified date). Without any of them the photo
+     * gets [now] (the import time) marked as unknown, so it's labeled "Imported", not "Captured".
+     */
+    fun importCaptureTime(exifTime: Long?, dateTaken: Long?, dateModified: Long?, now: Long): CaptureTime {
+        val known = plausible(exifTime, now) ?: plausible(dateTaken, now) ?: plausible(dateModified, now)
+        return if (known != null) CaptureTime(known, true) else CaptureTime(now, false)
+    }
+
+    /**
+     * Shutter time of a photo the in-app camera took: the camera names its files
+     * `<System.currentTimeMillis() at the shutter press>.jpg`. Null for any other name.
+     */
+    fun shutterTimeFromFileName(fileName: String): Long? =
+        fileName.substringBeforeLast('.').takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+            ?.toLongOrNull()?.takeIf { it >= MIN_PLAUSIBLE_TIME }
+
     /** The "Captured" label stored with every photo (same format the camera uses). */
     fun formatTimestamp(millis: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(millis))

@@ -33,11 +33,18 @@ class NotificationService @Inject constructor(
         }
     }
 
-    fun showExportCompleteNotification(uri: Uri, format: ExportFormat) {
+    fun showExportCompleteNotification(uri: Uri, format: ExportFormat) =
+        showExportCompleteNotification(uri, format, fileName = null)
+
+    /** Export finished: tap opens the file, "Open Folder" opens Downloads. */
+    fun showExportCompleteNotification(report: ExportedReport) =
+        showExportCompleteNotification(report.uri, report.format, report.displayName)
+
+    private fun showExportCompleteNotification(uri: Uri, format: ExportFormat, fileName: String?) {
         val formatName = if (format == ExportFormat.PDF) "PDF" else "DOCX"
-        
+
         val openIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, if (format == ExportFormat.PDF) "application/pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+            setDataAndType(uri, ExportedReport.mimeTypeFor(format))
             flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
         }
         val openPendingIntent = PendingIntent.getActivity(
@@ -62,7 +69,7 @@ class NotificationService @Inject constructor(
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("$formatName Exported")
-            .setContentText("Report saved successfully. Tap to view.")
+            .setContentText(fileName?.let { "$it saved to Downloads. Tap to open." } ?: "Report saved successfully. Tap to view.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openPendingIntent)
             .setAutoCancel(true)

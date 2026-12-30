@@ -59,4 +59,46 @@ class PhotoGalleryFilesTest {
         val long = PhotoGalleryFiles.galleryFileName("A".repeat(100), ts, "jpg")
         assertEquals("A".repeat(40) + "_20261210_143005.jpg", long)
     }
+
+    private val now = localMillis("2026-12-29 13:00:00")
+
+    @Test
+    fun importCaptureTime_prefersExifThenFileDates() {
+        val exif = localMillis("2026-12-20 09:00:00")
+        val taken = localMillis("2026-12-21 09:00:00")
+        val modified = localMillis("2026-12-22 09:00:00")
+        assertEquals(PhotoGalleryFiles.CaptureTime(exif, true), PhotoGalleryFiles.importCaptureTime(exif, taken, modified, now))
+        assertEquals(PhotoGalleryFiles.CaptureTime(taken, true), PhotoGalleryFiles.importCaptureTime(null, taken, modified, now))
+        assertEquals(PhotoGalleryFiles.CaptureTime(modified, true), PhotoGalleryFiles.importCaptureTime(null, null, modified, now))
+    }
+
+    @Test
+    fun importCaptureTime_withoutAnyDateIsImportTimeMarkedUnknown() {
+        assertEquals(PhotoGalleryFiles.CaptureTime(now, false), PhotoGalleryFiles.importCaptureTime(null, null, null, now))
+        // Unset clocks (1970, 0) and far-future dates aren't capture times.
+        val future = now + 3L * 24 * 60 * 60 * 1000
+        assertEquals(PhotoGalleryFiles.CaptureTime(now, false), PhotoGalleryFiles.importCaptureTime(0L, 1000L, future, now))
+    }
+
+    @Test
+    fun shutterTimeFromFileName_readsCameraNamesOnly() {
+        assertEquals(1798570763875L, PhotoGalleryFiles.shutterTimeFromFileName("1798570763875.jpg"))
+        assertNull(PhotoGalleryFiles.shutterTimeFromFileName("import_1798570763875.jpg"))
+        assertNull(PhotoGalleryFiles.shutterTimeFromFileName("restored_1798570763875_photo_10_1.jpg"))
+        assertNull(PhotoGalleryFiles.shutterTimeFromFileName("12.jpg"))
+        assertNull(PhotoGalleryFiles.shutterTimeFromFileName(".jpg"))
+    }
+}
+
+class LocationAccessTest {
+    @Test
+    fun denialWithoutRationaleMeansAndroidStoppedAsking() {
+        assertEquals(LocationAccess.Denial.CAN_ASK_AGAIN, LocationAccess.denial(shouldShowRationale = true))
+        assertEquals(LocationAccess.Denial.BLOCKED, LocationAccess.denial(shouldShowRationale = false))
+    }
+
+    @Test
+    fun logoVersionQueryChangesWithTheFile() {
+        assertEquals("v=1798570763875", CompanyLogo.versionQuery(1798570763875L))
+    }
 }
