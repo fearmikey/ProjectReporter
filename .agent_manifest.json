@@ -2,8 +2,8 @@
   "project_info": {
     "name": "ProjectReporter",
     "package_name": "com.fearmikey.projectreporter",
-    "version_name": "1.6.0",
-    "version_code": 11,
+    "version_name": "1.6.1",
+    "version_code": 12,
     "description": "100% FOSS, offline-first Android application for field inspection reports with photo watermarking, rich notes, PDF/Word exports, custom branding, and local backup/restore."
   },
   "architecture": {
@@ -82,6 +82,7 @@
         },
         "components": {
           "CameraPreview": "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraPreview.kt",
+          "DialogStatusBar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/DialogStatusBar.kt",
           "NoteEditorDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteEditorDialog.kt",
           "NoteEditingControls": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteEditingControls.kt",
           "NoteFormatter": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteFormatter.kt",

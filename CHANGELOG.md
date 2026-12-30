@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.6.1] - 2026-12-29
+
+### Fixed
+
+- The status bar on the note and photo screens was purple. It now matches the screen, with readable icons in light and dark theme.
+
 ## [1.6.0] - 2026-12-25
 
 ### Added
