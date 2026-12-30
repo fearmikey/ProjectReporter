@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **Restore keeps newer data:** Restoring a backup no longer deletes photos and notes added since the backup was made. Restore now only adds what the phone is missing: reports, photos and notes already on the phone stay exactly as they are (edited notes keep their new text), photos already here aren't copied again as `restored_*` files, and your current settings are kept (the company logo is restored only when none is set; blank profile fields are filled in). The result message says what was added and what was already there.
+- **Deleted photos free their space:** Deleting a photo forever, emptying a Recycle Bin, the automatic 30-day cleanup and deleting a report forever now also delete the photo files, not just the database rows.
+- **GPS watermark asks for location:** Turning on the GPS watermark now asks for location access and only turns on when it's granted. If Android won't ask again, the app explains why and opens App settings. Without location access, photos no longer get "Location unavailable" burned in.
+- **Photo times:** A camera photo's time is now when the shutter was pressed, not when it was saved after adding a note. Imported photos without an EXIF date use the file's date; with no date at all they're labeled "Imported <time>" instead of "Captured".
+- **Restore file picker:** Restore only offers .zip files, and choosing a file that isn't a ProjectReporter backup shows a plain explanation instead of a raw error.
+- **Note drafts survive:** A note being written is saved as you type. If the app is closed or killed, the note editor reopens with the text and says "Draft restored".
+- **Logo thumbnail:** Replacing the company logo now updates the thumbnail in Settings right away instead of showing the previous logo.
+
 ## [1.6.1] - 2026-12-29
 
 ### Fixed

@@ -2,13 +2,12 @@ package com.fearmikey.projectreporter.util
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
+import androidx.core.net.toUri
 import com.fearmikey.projectreporter.data.entity.NoteEntity
 import com.fearmikey.projectreporter.data.entity.PhotoEntity
 import com.fearmikey.projectreporter.data.entity.ProfileEntity
 import com.fearmikey.projectreporter.data.entity.ProjectEntity
-import com.fearmikey.projectreporter.data.repository.AppTheme
-import com.fearmikey.projectreporter.data.repository.ColorSchemeOption
-import com.fearmikey.projectreporter.data.repository.FlashModeOption
 import com.fearmikey.projectreporter.data.repository.ReportRepository
 import com.fearmikey.projectreporter.data.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,26 +15,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
-import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
-import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
-import java.io.InputStreamReader
 import java.io.OutputStream
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
-
-data class BackupImportResult(
-    val projectsCount: Int,
-    val photosCount: Int,
-    val notesCount: Int
-)
 
 @Singleton
 class BackupService @Inject constructor(
@@ -88,10 +81,10 @@ class BackupService @Inject constructor(
 
             // Export company logo if present
             var hasLogo = false
-            val logoFile = File(context.filesDir, "company_logo.png")
-            if (logoFile.exists()) {
+            val logoFile = CompanyLogo.file(context)
+            if (logoFile.exists() && settings.companyLogoUri != null) {
                 try {
-                    zipOut.putNextEntry(ZipEntry("company_logo.png"))
+                    zipOut.putNextEntry(ZipEntry(CompanyLogo.FILE_NAME))
                     logoFile.inputStream().use { it.copyTo(zipOut) }
                     zipOut.closeEntry()
                     hasLogo = true
@@ -156,6 +149,7 @@ class BackupService @Inject constructor(
                         put("annotation", ph.annotation)
                         put("isDeleted", ph.isDeleted)
                         if (ph.deletedTimestamp != null) put("deletedTimestamp", ph.deletedTimestamp)
+                        if (ph.captureTimeUnknown) put("captureTimeUnknown", true)
                         photoZipNameMap[ph.photoId]?.let { put("zipFileName", it) }
                     })
                 }
@@ -186,202 +180,234 @@ class BackupService @Inject constructor(
         }
     }
 
+    /**
+     * Restores a backup by merging it into the data on this phone (rules in [BackupMerge]):
+     * only what's missing here is added, nothing here is overwritten or deleted, photos already
+     * here aren't copied again, and app settings are left as they are. The company logo is
+     * restored only when no logo is set.
+     */
     suspend fun importBackup(inputStream: InputStream): Result<BackupImportResult> = withContext(Dispatchers.IO) {
+        val workDir = File(context.cacheDir, "restore_${System.currentTimeMillis()}")
+        val movedFiles = mutableListOf<File>()
         runCatching {
+            if (!workDir.mkdirs()) throw IOException("Can't create ${workDir.name}")
+            val archive = readArchive(inputStream, workDir)
+            val rootJson = parseBackupJson(archive.json)
+
+            val projects = rootJson.optJSONArray("projects").objects().map(::projectFromJson)
+            val incomingPhotos = rootJson.optJSONArray("photos").objects().map { phObj ->
+                val zipEntry = phObj.optString("zipFileName", "").takeIf { it in archive.photoFiles }
+                BackupMerge.IncomingPhoto(
+                    photo = photoFromJson(phObj),
+                    zipEntry = zipEntry,
+                    fileSize = zipEntry?.let { archive.photoFiles.getValue(it).length() }
+                )
+            }
+            val notes = rootJson.optJSONArray("notes").objects().map(::noteFromJson)
+
+            val localPhotos = reportRepository.getAllPhotosDirect().map { photo ->
+                val size = localFileSize(photo.imageUri)
+                BackupMerge.LocalPhoto(photo, fileExists = size != null, fileSize = size?.takeIf { it >= 0 })
+            }
+            val plan = BackupMerge.plan(
+                localProjectIds = reportRepository.getAllProjectIds(),
+                localPhotos = localPhotos,
+                localNotes = reportRepository.getAllNotesDirect(),
+                projects = projects,
+                photos = incomingPhotos,
+                notes = notes
+            )
+
+            // Move only the photo files that are needed into the photo folder.
             val outputDirectory = context.getExternalFilesDir(null) ?: context.filesDir
-            var jsonContent: String? = null
-            val restoredPhotosMap = mutableMapOf<String, String>() // zipFileName -> localUriString
-
-            val bufferedInput = BufferedInputStream(inputStream)
-            bufferedInput.mark(1024 * 1024)
-
-            // Try reading as ZIP archive
-            try {
-                val zipIn = ZipInputStream(bufferedInput)
-                var entry: ZipEntry? = zipIn.nextEntry
-                while (entry != null) {
-                    val entryName = entry.name
-                    if (entryName == "backup_data.json") {
-                        val reader = BufferedReader(InputStreamReader(zipIn, Charsets.UTF_8))
-                        jsonContent = reader.readText()
-                    } else if (entryName == "company_logo.png") {
-                        val logoFile = File(context.filesDir, "company_logo.png")
-                        FileOutputStream(logoFile).use { out ->
-                            zipIn.copyTo(out)
-                        }
-                    } else if (entryName.startsWith("photos/")) {
-                        val fileName = entryName.substringAfterLast('/')
-                        if (fileName.isNotBlank()) {
-                            val restoredFile = File(outputDirectory, "restored_${System.currentTimeMillis()}_$fileName")
-                            FileOutputStream(restoredFile).use { out ->
-                                zipIn.copyTo(out)
-                            }
-                            restoredPhotosMap[entryName] = Uri.fromFile(restoredFile).toString()
-                        }
-                    }
-                    zipIn.closeEntry()
-                    entry = zipIn.nextEntry
+            fun placeFile(zipEntry: String): String {
+                val source = archive.photoFiles.getValue(zipEntry)
+                val target = uniqueFile(outputDirectory, "restored_${source.nameWithoutExtension}", source.extension.ifBlank { "jpg" })
+                if (!source.renameTo(target)) {
+                    source.inputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
                 }
-            } catch (e: Exception) {
-                // Not a valid ZIP stream, reset stream and try reading directly as plain JSON
-                e.printStackTrace()
+                movedFiles += target
+                return Uri.fromFile(target).toString()
             }
+            val newPhotos = plan.newPhotos.map { it.photo.copy(imageUri = placeFile(it.zipEntry!!)) }
+            val repairs = plan.photoRepairs.associate { (local, incoming) -> local.photoId to placeFile(incoming.zipEntry!!) }
 
-            // Fallback: If not extracted from ZIP, read raw JSON from input
-            if (jsonContent == null) {
-                bufferedInput.reset()
-                val reader = BufferedReader(InputStreamReader(bufferedInput, Charsets.UTF_8))
-                jsonContent = reader.readText()
-            }
+            reportRepository.applyRestore(plan.newProjects, newPhotos, plan.newNotes, repairs)
+            movedFiles.clear() // Owned by the database rows now.
 
-            val rootJson = JSONObject(jsonContent)
-
-            // 1. Profile
-            if (rootJson.has("profile")) {
-                val profileObj = rootJson.getJSONObject("profile")
-                val engineerName = profileObj.optString("engineerName", "")
-                val engineerPhone = profileObj.optString("engineerPhone", "")
-                val company = profileObj.optString("company", "")
-                val role = profileObj.optString("role", "")
-                if (engineerName.isNotBlank()) {
-                    reportRepository.insertProfile(
-                        ProfileEntity(
-                            id = 0,
-                            engineerName = engineerName,
-                            engineerPhone = engineerPhone,
-                            company = company,
-                            role = role
-                        )
-                    )
-                }
-            }
-
-            // 2. Settings
-            if (rootJson.has("settings")) {
-                val settingsObj = rootJson.getJSONObject("settings")
-                runCatching {
-                    val themeName = settingsObj.optString("appTheme", AppTheme.DARK.name)
-                    settingsRepository.setAppTheme(AppTheme.valueOf(themeName))
-                }
-                if (settingsObj.has("useDynamicColor")) {
-                    settingsRepository.setDynamicColor(settingsObj.getBoolean("useDynamicColor"))
-                }
-                if (settingsObj.has("amoledMode")) {
-                    settingsRepository.setAmoledMode(settingsObj.getBoolean("amoledMode"))
-                }
-                if (settingsObj.has("highContrast")) {
-                    settingsRepository.setHighContrast(settingsObj.getBoolean("highContrast"))
-                }
-                runCatching {
-                    val schemeName = settingsObj.optString("colorSchemeOption", ColorSchemeOption.INDUSTRIAL.name)
-                    settingsRepository.setColorScheme(ColorSchemeOption.valueOf(schemeName))
-                }
-                runCatching {
-                    val flashName = settingsObj.optString("defaultFlashMode", FlashModeOption.OFF.name)
-                    settingsRepository.setDefaultFlashMode(FlashModeOption.valueOf(flashName))
-                }
-                if (settingsObj.has("watermarkTimestamp")) {
-                    settingsRepository.setWatermarkTimestamp(settingsObj.getBoolean("watermarkTimestamp"))
-                }
-                if (settingsObj.has("watermarkGps")) {
-                    settingsRepository.setWatermarkGps(settingsObj.getBoolean("watermarkGps"))
-                }
-                if (settingsObj.has("watermarkProjectDetails")) {
-                    settingsRepository.setWatermarkProjectDetails(settingsObj.getBoolean("watermarkProjectDetails"))
-                }
-
-                if (settingsObj.optBoolean("hasCompanyLogo", false)) {
-                    val logoFile = File(context.filesDir, "company_logo.png")
-                    if (logoFile.exists()) {
-                        val logoUri = Uri.fromFile(logoFile).toString()
-                        val primaryColor = if (settingsObj.has("logoPrimaryColor")) settingsObj.getInt("logoPrimaryColor") else null
-                        val secondaryColor = if (settingsObj.has("logoSecondaryColor")) settingsObj.getInt("logoSecondaryColor") else null
-                        settingsRepository.setCompanyLogo(logoUri, primaryColor, secondaryColor)
-                    }
-                }
-            }
-
-            // 3. Projects
-            var projectsImported = 0
-            if (rootJson.has("projects")) {
-                val projectsArray = rootJson.getJSONArray("projects")
-                for (i in 0 until projectsArray.length()) {
-                    val pObj = projectsArray.getJSONObject(i)
-                    val project = ProjectEntity(
-                        projectId = pObj.getString("projectId"),
-                        projectName = pObj.getString("projectName"),
-                        timestamp = pObj.getLong("timestamp"),
-                        engineerName = pObj.optString("engineerName", ""),
-                        engineerPhone = pObj.optString("engineerPhone", ""),
-                        clientCompany = pObj.optString("clientCompany", ""),
-                        poc = pObj.optString("poc", ""),
-                        phoneNumber = pObj.optString("phoneNumber", ""),
-                        notes = pObj.optString("notes", ""),
-                        isDeleted = pObj.optBoolean("isDeleted", false),
-                        deletedTimestamp = if (pObj.has("deletedTimestamp") && !pObj.isNull("deletedTimestamp")) pObj.getLong("deletedTimestamp") else null
-                    )
-                    reportRepository.insertProject(project)
-                    projectsImported++
-                }
-            }
-
-            // 4. Photos
-            var photosImported = 0
-            if (rootJson.has("photos")) {
-                val photosArray = rootJson.getJSONArray("photos")
-                for (i in 0 until photosArray.length()) {
-                    val phObj = photosArray.getJSONObject(i)
-                    val zipFileName = phObj.optString("zipFileName", "")
-                    val imageUri = restoredPhotosMap[zipFileName]
-                        ?: phObj.optString("imageUri", "")
-
-                    if (imageUri.isNotBlank()) {
-                        val photo = PhotoEntity(
-                            photoId = phObj.optLong("photoId", 0L),
-                            projectId = phObj.getString("projectId"),
-                            imageUri = imageUri,
-                            timestampOverlay = phObj.optString("timestampOverlay", ""),
-                            timestamp = phObj.optLong("timestamp", System.currentTimeMillis()),
-                            annotation = phObj.optString("annotation", ""),
-                            isDeleted = phObj.optBoolean("isDeleted", false),
-                            deletedTimestamp = if (phObj.has("deletedTimestamp") && !phObj.isNull("deletedTimestamp")) phObj.getLong("deletedTimestamp") else null
-                        )
-                        reportRepository.insertPhoto(photo)
-                        photosImported++
-                    }
-                }
-            }
-
-            // 5. Notes
-            var notesImported = 0
-            if (rootJson.has("notes")) {
-                val notesArray = rootJson.getJSONArray("notes")
-                for (i in 0 until notesArray.length()) {
-                    val nObj = notesArray.getJSONObject(i)
-                    val note = NoteEntity(
-                        noteId = nObj.optLong("noteId", 0L),
-                        projectId = nObj.getString("projectId"),
-                        content = nObj.getString("content"),
-                        timestamp = nObj.optLong("timestamp", System.currentTimeMillis()),
-                        isDeleted = nObj.optBoolean("isDeleted", false),
-                        deletedTimestamp = if (nObj.has("deletedTimestamp") && !nObj.isNull("deletedTimestamp")) nObj.getLong("deletedTimestamp") else null
-                    )
-                    reportRepository.insertNote(note)
-                    notesImported++
-                }
-            }
+            val profileFilled = rootJson.optJSONObject("profile")?.let { restoreProfile(it) } ?: false
+            val logoRestored = restoreLogoIfNoneSet(archive.logoFile, rootJson.optJSONObject("settings"))
 
             BackupImportResult(
-                projectsCount = projectsImported,
-                photosCount = photosImported,
-                notesCount = notesImported
+                projectsAdded = plan.newProjects.size,
+                photosAdded = newPhotos.size,
+                notesAdded = plan.newNotes.size,
+                projectsKept = plan.keptProjects,
+                photosKept = plan.keptPhotos,
+                notesKept = plan.keptNotes,
+                photosRepaired = repairs.size,
+                skipped = plan.skipped,
+                logoRestored = logoRestored,
+                profileFilled = profileFilled
             )
+        }.onFailure {
+            Log.e(TAG, "Restore failed", it)
+            movedFiles.forEach { file -> file.delete() }
+        }.also {
+            workDir.deleteRecursively()
         }
+    }
+
+    private class BackupArchive(val json: String, val photoFiles: Map<String, File>, val logoFile: File?)
+
+    /**
+     * Copies the picked file into [workDir] and extracts it: photos and logo into [workDir],
+     * `backup_data.json` into memory. A plain JSON file (no zip) is accepted as JSON only.
+     */
+    private fun readArchive(inputStream: InputStream, workDir: File): BackupArchive {
+        val upload = File(workDir, "upload.bin")
+        inputStream.use { input -> upload.outputStream().use { input.copyTo(it) } }
+        val photoFiles = mutableMapOf<String, File>()
+        var logo: File? = null
+        var json: String? = null
+        val isZip = try {
+            ZipFile(upload).use { zip ->
+                for (entry in zip.entries()) {
+                    if (entry.isDirectory) continue
+                    val name = entry.name
+                    when {
+                        name == "backup_data.json" ->
+                            json = zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
+                        name == CompanyLogo.FILE_NAME -> {
+                            val file = File(workDir, "logo.png")
+                            zip.getInputStream(entry).use { input -> file.outputStream().use { input.copyTo(it) } }
+                            logo = file
+                        }
+                        name.startsWith("photos/") -> {
+                            val baseName = name.substringAfterLast('/')
+                            if (baseName.isBlank() || baseName.startsWith(".")) continue
+                            val photosDir = File(workDir, "photos").apply { mkdirs() }
+                            val file = uniqueFile(photosDir, baseName.substringBeforeLast('.'), baseName.substringAfterLast('.', "jpg"))
+                            zip.getInputStream(entry).use { input -> file.outputStream().use { input.copyTo(it) } }
+                            photoFiles[name] = file
+                        }
+                    }
+                }
+            }
+            true
+        } catch (_: ZipException) {
+            false
+        }
+        if (!isZip) {
+            // Not a zip: accept a bare backup_data.json, refuse anything else.
+            if (upload.length() > MAX_PLAIN_JSON_BYTES) throw NotABackupException()
+            json = upload.readText(Charsets.UTF_8)
+        }
+        upload.delete()
+        return BackupArchive(json ?: throw NotABackupException(), photoFiles, logo)
+    }
+
+    private fun parseBackupJson(text: String): JSONObject {
+        val root = try {
+            JSONObject(text)
+        } catch (e: JSONException) {
+            throw NotABackupException(e)
+        }
+        if (!root.has("projects")) throw NotABackupException()
+        return root
+    }
+
+    private fun JSONArray?.objects(): List<JSONObject> =
+        if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
+
+    private fun JSONObject.optLongOrNull(name: String): Long? =
+        if (has(name) && !isNull(name)) getLong(name) else null
+
+    private fun projectFromJson(pObj: JSONObject) = ProjectEntity(
+        projectId = pObj.getString("projectId"),
+        projectName = pObj.getString("projectName"),
+        timestamp = pObj.getLong("timestamp"),
+        engineerName = pObj.optString("engineerName", ""),
+        engineerPhone = pObj.optString("engineerPhone", ""),
+        clientCompany = pObj.optString("clientCompany", ""),
+        poc = pObj.optString("poc", ""),
+        phoneNumber = pObj.optString("phoneNumber", ""),
+        notes = pObj.optString("notes", ""),
+        isDeleted = pObj.optBoolean("isDeleted", false),
+        deletedTimestamp = pObj.optLongOrNull("deletedTimestamp")
+    )
+
+    private fun photoFromJson(phObj: JSONObject) = PhotoEntity(
+        photoId = phObj.optLong("photoId", 0L),
+        projectId = phObj.getString("projectId"),
+        imageUri = "",
+        timestampOverlay = phObj.optString("timestampOverlay", ""),
+        timestamp = phObj.optLong("timestamp", 0L),
+        annotation = phObj.optString("annotation", ""),
+        isDeleted = phObj.optBoolean("isDeleted", false),
+        deletedTimestamp = phObj.optLongOrNull("deletedTimestamp"),
+        captureTimeUnknown = phObj.optBoolean("captureTimeUnknown", false)
+    )
+
+    private fun noteFromJson(nObj: JSONObject) = NoteEntity(
+        noteId = nObj.optLong("noteId", 0L),
+        projectId = nObj.getString("projectId"),
+        content = nObj.getString("content"),
+        timestamp = nObj.optLong("timestamp", 0L),
+        isDeleted = nObj.optBoolean("isDeleted", false),
+        deletedTimestamp = nObj.optLongOrNull("deletedTimestamp")
+    )
+
+    /** Fills blank profile fields from the backup. Returns true when something was filled in. */
+    private suspend fun restoreProfile(profileObj: JSONObject): Boolean {
+        val backupProfile = ProfileEntity(
+            id = 0,
+            engineerName = profileObj.optString("engineerName", ""),
+            engineerPhone = profileObj.optString("engineerPhone", ""),
+            company = profileObj.optString("company", ""),
+            role = profileObj.optString("role", "")
+        )
+        val merged = BackupMerge.mergeProfile(reportRepository.getProfile(), backupProfile) ?: return false
+        reportRepository.insertProfile(merged)
+        return true
+    }
+
+    /** Restores the backup's company logo (and its colors) only when this phone has no logo. */
+    private suspend fun restoreLogoIfNoneSet(logo: File?, settingsObj: JSONObject?): Boolean {
+        if (logo == null || settingsRepository.themeSettings.first().companyLogoUri != null) return false
+        val target = CompanyLogo.file(context)
+        logo.inputStream().use { input -> FileOutputStream(target).use { input.copyTo(it) } }
+        val primaryColor = settingsObj?.takeIf { it.has("logoPrimaryColor") }?.getInt("logoPrimaryColor")
+        val secondaryColor = settingsObj?.takeIf { it.has("logoSecondaryColor") }?.getInt("logoSecondaryColor")
+        settingsRepository.setCompanyLogo(CompanyLogo.versionedUri(target), primaryColor, secondaryColor)
+        return true
+    }
+
+    /** Size of a stored photo's file; null when it's missing, -1 when it exists but the size is unknown. */
+    private fun localFileSize(uriString: String): Long? {
+        if (uriString.isBlank()) return null
+        val uri = uriString.toUri()
+        if (uri.scheme == "file" || uri.scheme == null) {
+            val file = File(uri.path ?: return null)
+            return if (file.exists()) file.length() else null
+        }
+        return try {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length.takeIf { len -> len >= 0 } ?: -1L }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun uniqueFile(dir: File, base: String, extension: String): File {
+        var file = File(dir, "$base.$extension")
+        var n = 1
+        while (file.exists()) file = File(dir, "${base}_${n++}.$extension")
+        return file
     }
 
     private fun openInputStreamForUri(uriString: String): InputStream? {
         return try {
-            val uri = Uri.parse(uriString)
+            val uri = uriString.toUri()
             context.contentResolver.openInputStream(uri)
                 ?: if (uri.scheme == "file" || uri.scheme == null) {
                     val file = File(uri.path ?: uriString)
@@ -391,5 +417,11 @@ class BackupService @Inject constructor(
             e.printStackTrace()
             null
         }
+    }
+
+    private companion object {
+        const val TAG = "BackupService"
+        /** A non-zip file larger than this can't be a JSON-only backup. */
+        const val MAX_PLAIN_JSON_BYTES = 20L * 1024 * 1024
     }
 }

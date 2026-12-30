@@ -36,8 +36,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -61,6 +63,9 @@ import java.util.Locale
  *
  * @param createdAt creation time of an existing note, or null when creating a new note.
  * @param onDelete shown as a menu action when non-null (i.e. when editing an existing note).
+ * @param restoredDraft unsaved text from a draft left by a closed or killed app: the editor
+ *   starts with it and says "Draft restored".
+ * @param onDraftChange called with the text after every change, to save it as a draft.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,11 +74,19 @@ fun NoteEditorDialog(
     createdAt: Long?,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    restoredDraft: String? = null,
+    onDraftChange: ((String) -> Unit)? = null
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
-    val state = rememberNoteEditorState(initialContent)
+    val state = rememberNoteEditorState(restoredDraft ?: initialContent)
+
+    // Autosave: every change goes to the draft store (stops when the editor closes).
+    val currentOnDraftChange by rememberUpdatedState(onDraftChange)
+    LaunchedEffect(Unit) {
+        snapshotFlow { state.text }.collect { currentOnDraftChange?.invoke(it) }
+    }
 
     var showMenu by remember { mutableStateOf(false) }
     var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
@@ -132,7 +145,14 @@ fun NoteEditorDialog(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
+                            if (restoredDraft != null) {
+                                Text(
+                                    "Draft restored",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1
+                                )
+                            } else Text(
                                 text = if (createdAt != null) {
                                     "Created " + SimpleDateFormat("EEE d MMM yyyy · HH:mm", Locale.getDefault())
                                         .format(Date(createdAt))
