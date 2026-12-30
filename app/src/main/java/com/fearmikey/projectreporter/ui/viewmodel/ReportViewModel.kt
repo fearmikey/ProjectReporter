@@ -15,7 +15,9 @@ import com.fearmikey.projectreporter.data.repository.NoteDraftStore
 import com.fearmikey.projectreporter.data.repository.NoteDrafts
 import com.fearmikey.projectreporter.data.repository.ReportRepository
 import com.fearmikey.projectreporter.data.repository.SettingsRepository
+import com.fearmikey.projectreporter.util.ExportedReport
 import com.fearmikey.projectreporter.util.PdfExportService
+import com.fearmikey.projectreporter.util.ReportPageSize
 import com.fearmikey.projectreporter.util.PhotoGalleryFiles
 import com.fearmikey.projectreporter.util.PhotoGalleryService
 import com.fearmikey.projectreporter.util.PhotoShareFiles
@@ -26,6 +28,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,6 +48,10 @@ class ReportViewModel @Inject constructor(
     
     private val _pdfExportResult = MutableSharedFlow<Result<Unit>>()
     val pdfExportResult = _pdfExportResult.asSharedFlow()
+
+    /** Reports saved to Downloads; the screen offers Share / Open in a snackbar. */
+    private val _exportedReports = MutableSharedFlow<ExportedReport>()
+    val exportedReports = _exportedReports.asSharedFlow()
 
     /** Short user-facing results of gallery imports/exports (shown as toasts). */
     private val _galleryMessages = MutableSharedFlow<String>()
@@ -284,16 +291,19 @@ class ReportViewModel @Inject constructor(
         val currentNotes = notes.value
         viewModelScope.launch {
             val branding = loadBranding()
+            val pageSize = runCatching { settingsRepository.reportPageSize.first() }
+                .getOrDefault(ReportPageSize.defaultFor(Locale.getDefault()))
             val result = if (options.format == ExportFormat.PDF) {
-                pdfExportService.exportToPdf(currentProject, currentPhotos, currentNotes, options, branding)
+                pdfExportService.exportToPdf(currentProject, currentPhotos, currentNotes, options, branding, pageSize)
             } else {
-                wordExportService.exportToDocx(currentProject, currentPhotos, currentNotes, options, branding)
+                wordExportService.exportToDocx(currentProject, currentPhotos, currentNotes, options, branding, pageSize)
             }
-            
-            result.onSuccess { uri ->
-                notificationService.showExportCompleteNotification(uri, options.format)
+
+            result.onSuccess { report ->
+                notificationService.showExportCompleteNotification(report)
+                _exportedReports.emit(report)
             }
-            
+
             _pdfExportResult.emit(result.map { })
         }
     }

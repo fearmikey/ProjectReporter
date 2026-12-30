@@ -91,6 +91,8 @@
           "GpsWatermarkRow": "app/src/main/java/com/fearmikey/projectreporter/ui/component/GpsWatermarkRow.kt (Settings GPS watermark switch: requests location, explains, offers App settings)",
           "PhotoDetailDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt",
           "EditProjectDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/EditProjectDialog.kt",
+          "ExportResultSnackbar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportResultSnackbar.kt",
+          "ExportSettings": "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportSettings.kt",
           "Scrollbar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/Scrollbar.kt",
           "AppHaptics": "app/src/main/java/com/fearmikey/projectreporter/ui/component/AppHaptics.kt"
         },
@@ -104,10 +106,15 @@
       "util_and_services": {
         "PdfExportService": "app/src/main/java/com/fearmikey/projectreporter/util/PdfExportService.kt",
         "WordExportService": "app/src/main/java/com/fearmikey/projectreporter/util/WordExportService.kt",
+        "ReportExportRules": "app/src/main/java/com/fearmikey/projectreporter/util/ReportExportRules.kt",
+        "NoteMarkup": "app/src/main/java/com/fearmikey/projectreporter/util/NoteMarkup.kt",
+        "WordNoteWriter": "app/src/main/java/com/fearmikey/projectreporter/util/WordNoteWriter.kt",
+        "ExportedReport": "app/src/main/java/com/fearmikey/projectreporter/util/ExportedReport.kt",
         "BackupService": "app/src/main/java/com/fearmikey/projectreporter/util/BackupService.kt",
         "BackupMerge": "app/src/main/java/com/fearmikey/projectreporter/util/BackupMerge.kt (pure restore merge rules: add missing only, never replace/delete)",
         "BackupMessages": "app/src/main/java/com/fearmikey/projectreporter/util/BackupMessages.kt (BackupImportResult, NotABackupException, restore summary/error texts)",
         "CompanyLogo": "app/src/main/java/com/fearmikey/projectreporter/util/CompanyLogo.kt (logo file + versioned ?v= uri so cached thumbnails refresh)",
+        "BackupShare": "app/src/main/java/com/fearmikey/projectreporter/util/BackupShare.kt",
         "PhotoWatermark": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoWatermark.kt",
         "LocationAccess": "app/src/main/java/com/fearmikey/projectreporter/util/LocationAccess.kt (location permission check, denial -> ask again / App settings)",
         "PhotoGalleryService": "app/src/main/java/com/fearmikey/projectreporter/util/PhotoGalleryService.kt",
@@ -154,7 +161,7 @@
       ]
     },
     "photo_capture_and_watermarking": {
-      "description": "Capture photos via CameraX, stamp location/time watermarks, attach to projects, inspect photo details, and soft delete. A camera photo's time is the shutter press (the camera file name <millis>.jpg, else EXIF), not the save after review. The GPS watermark is only passed to the camera when location is granted.",
+      "description": "Capture photos via CameraX, stamp location/time watermarks, attach to projects, inspect photo details, and soft delete. A camera photo's time is the shutter press (the camera file name <millis>.jpg, else EXIF), not the save after review. The GPS watermark is only passed to the camera when location is granted. CameraX must stay at 1.5.2 or newer: older versions fail bindToLifecycle() on Android 17 cameras listing the SMPTE 2094-50 dynamic range profile (8192).",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraPreview.kt",
@@ -228,9 +235,11 @@
       ]
     },
     "report_export": {
-      "description": "Export complete report (profile, notes, photos, custom branding) to PDF or Word (.docx).",
+      "description": "Export complete report (profile, notes, photos, custom branding) to PDF or Word (.docx) in Downloads as <Project name>_<yyyy-MM-dd>.pdf/.docx. Photos and notes are printed oldest first (ReportExportRules; the screen stays newest-first). Note markup (- / 1. / ☐ ☑) is parsed by NoteMarkup into real lists: Word numbering via WordNoteWriter, hanging-indent lists in the PDF. Page size Letter/A4 comes from SettingsRepository.reportPageSize (default by region: US/CA/MX/PH Letter). ReportViewModel.exportedReports drives a Share/Open snackbar (ExportResultSnackbar) next to the completion notification.",
       "ui": [
-        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportResultSnackbar.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportSettings.kt"
       ],
       "viewmodel": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/ReportViewModel.kt"
@@ -239,7 +248,12 @@
         "app/src/main/java/com/fearmikey/projectreporter/data/repository/ReportRepository.kt",
         "app/src/main/java/com/fearmikey/projectreporter/util/PdfExportService.kt",
         "app/src/main/java/com/fearmikey/projectreporter/util/WordExportService.kt",
-        "app/src/main/java/com/fearmikey/projectreporter/util/OpenDownloadsActivity.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/util/ReportExportRules.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/NoteMarkup.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/WordNoteWriter.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/ExportedReport.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/OpenDownloadsActivity.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/data/repository/SettingsRepository.kt"
       ],
       "models": [
         "app/src/main/java/com/fearmikey/projectreporter/data/model/ExportOptions.kt",
@@ -295,9 +309,10 @@
       ]
     },
     "backup_and_restore": {
-      "description": "Export entire database and photos to ZIP archive, or restore from a backup by MERGING: only reports/photos/notes missing on the phone are added (existing projects are never REPLACEd, which would cascade-delete their photos/notes), photos already present are matched by project + capture time + id/file size and not copied again, rows are added in one DAO transaction (applyRestore), app settings are not touched, the logo is restored only when none is set, blank profile fields are filled. The restore picker offers zip only; a non-backup file raises NotABackupException with a plain message.",
+      "description": "Export entire database and photos to ZIP archive, or restore from a backup by MERGING: only reports/photos/notes missing on the phone are added (existing projects are never REPLACEd, which would cascade-delete their photos/notes), photos already present are matched by project + capture time + id/file size and not copied again, rows are added in one DAO transaction (applyRestore), app settings are not touched, the logo is restored only when none is set, blank profile fields are filled. The restore picker offers zip only; a non-backup file raises NotABackupException with a plain message. After an export, the Backup Saved dialog (ExportSettings.BackupSavedDialog) offers \"Send to another app\": BackupShare copies the zip to cache/shared_backup (FileProvider path in res/xml/file_paths.xml) and opens the share sheet.",
       "ui": [
-        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/component/ExportSettings.kt"
       ],
       "viewmodel": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/SettingsViewModel.kt"
@@ -306,7 +321,9 @@
         "app/src/main/java/com/fearmikey/projectreporter/util/BackupService.kt",
         "app/src/main/java/com/fearmikey/projectreporter/data/repository/ReportRepository.kt",
         "app/src/main/java/com/fearmikey/projectreporter/util/BackupMerge.kt",
-        "app/src/main/java/com/fearmikey/projectreporter/util/BackupMessages.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/util/BackupMessages.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/util/BackupShare.kt",
+        "app/src/main/res/xml/file_paths.xml"
       ]
     },
     "inspector_profile_and_onboarding": {
