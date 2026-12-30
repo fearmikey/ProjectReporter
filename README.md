@@ -44,18 +44,20 @@ ProjectReporter is an Android application designed for site engineers to documen
 <p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## Key Features
-- Project Management: Organize and edit site visits by project ID, name, and engineer details.
+- Project Management: Organize and edit site visits by project ID, name, and engineer details in a full-screen form that stays usable on small phones with large text (the Project summary field is printed on the report).
 - Multimedia Documentation: Capture and attach photos directly to project reports with configurable photo watermarks (Timestamp, GPS, Project Details), import photos from the gallery, save photos back to it (one or a whole selection), and share one or several photos with other apps through the system share sheet.
 - Custom Branding: Company logo upload support with dynamic color scheme extraction using AndroidX Palette.
 - Annotation & Rich Notes: Add detailed notes with interactive bullet lists, numbered lists, checklists, and undo/redo support. Unsaved note text is kept as a draft and comes back if the app is closed.
-- Export Capabilities & Notifications: Generate professional PDF and Word (.docx) reports in Letter or A4, named `<Project name>_<date>`, with photos and notes in capture order (oldest first), note lists and checklists as real Word lists, a Share / Open message right after the export, completion notifications and quick download folder access.
+- Export Capabilities & Notifications: Generate professional PDF and Word (.docx) reports in Letter or A4, named `<Project name>_<date>`, with photos and notes in capture order (oldest first), note lists and checklists as real Word lists, a Share / Open message right after the export, completion notifications and quick download folder access. The export dialog remembers your last format and layout.
 - Data Backup & Restore: Full JSON and media ZIP export/import for complete cross-device data backup. Restore merges: it only adds the reports, photos and notes the phone doesn't have, never overwrites or deletes anything on the phone, and keeps your current settings; after a backup, send the zip to Drive, email or another app to keep a copy off the phone.
-- Flexible Role Customization: Role-aware field labeling tailored for engineers, site inspectors, architects, or custom titles.
+- Flexible Role Customization: Save your role or title (engineer, site inspector, architect, or anything else) with your profile; form fields use plain labels such as "Your name" and "Prepared by".
 - Data Persistence: Local database storage using Room for offline access.
 - User Profiles: Maintain inspector information for consistent report headers.
-- Accessible Dynamic Themes: Custom Material 3 theme engine with WCAG 2.x AA/AAA color contrast validation, High Contrast mode, and AMOLED dark mode.
+- Accessible Dynamic Themes: Custom Material 3 theme engine with WCAG 2.x AA/AAA color contrast validation, High Contrast mode, and AMOLED dark mode. Follows the phone's light/dark setting by default.
+- Large Text Friendly: Every screen and dialog scrolls and keeps its buttons reachable at the largest font and display sizes; toolbar icons show their name on long-press.
 - Tactile Feedback: System-integrated haptic responses for selection, deletion, and restoration actions.
-- Recycle Bin: Safety mechanism for deleted reports. Deleting forever (or the automatic 30-day cleanup) also removes the photo files.
+- Recycle Bin: Deleted reports, photos and notes stay restorable for 30 days, with labeled Restore and Delete forever buttons and the date each item was deleted. Deleting forever (or the automatic 30-day cleanup) also removes the photo files.
+- Optional Camera: Gallery import and notes work without camera access; if the camera is turned off, the app explains how to turn it back on in App settings.
 - Optimized Performance: Memory-cached image loading with Coil, lifecycle-aware state collection, and predictive back navigation support.
 - Fast Scrolling: Accurate, auto-hiding scroll bars on every scrollable screen; drag the thumb to jump through long project lists and reports.
 

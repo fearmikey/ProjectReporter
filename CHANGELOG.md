@@ -17,6 +17,14 @@ All notable changes to this project will be documented in this file.
 - **Report labels:** the details table says **Prepared by** and **Phone** instead of labels built from your role (such as "Field Inspection Engineer Phone").
 - **Lists in reports:** bullet lists, numbered lists and checklists in notes become real lists in Word (and properly indented lists in the PDF), each note starts with its time, and a note that is a list no longer gets a second bullet in front of it.
 - **CameraX 1.5.3:** updated from 1.4.2. Version 1.4.2 can't start the camera on Android 17 devices that report the new SMPTE 2094-50 dynamic range profile.
+- **Default theme:** new installs follow the phone's light/dark setting (System) instead of always starting dark. A theme you picked in Settings is kept.
+- **Plain form labels:** onboarding, the profile and the report dialogs say "Your name", "Your phone" and "Prepared by" instead of building labels from your role ("Owner Phone Number", "Field Inspection Engineer Name"). Report cards show "Prepared by: <name>".
+- **Toolbars:** every toolbar icon shows its name when you press and hold it. Less common actions (Select, Recycle Bin, Edit report details) moved into a labeled ⋮ menu; Export stays on the report screen and Settings on the home screen. Selection mode no longer puts Delete where Settings or the Recycle Bin used to be.
+- **Recycle Bin:** each item has labeled **Restore** and **Delete forever** buttons and shows the date and time it was deleted. "Restore all" and "Empty bin" are in the ⋮ menu.
+- **Export dialog:** the whole row of each option is tappable, the photos-per-page choice stays in place (disabled for Word) so the dialog no longer jumps, it scrolls at large text sizes, and it starts from the choices of your last export.
+- **Camera is optional:** setup lets you skip the camera, and a returning user without camera access goes straight to their reports. Tapping **Take Photo** without access asks again; once Android stops asking, a dialog explains how to turn it on and opens App settings. Gallery import and notes work without the camera.
+- **Report details form:** **New Report** and **Edit report details** open a full screen instead of a cramped popup. Create/Save sits in the top bar and stays disabled until the project has a name (the form says why), the fields scroll above the keyboard, phone fields open the number pad, and Close or Back asks before throwing away what you typed. Typed text survives turning the phone. Field labels stay on one line and match the report ("Point of Contact", "POC Phone"; "Optional" moved under Project Number).
+- **Project summary:** the field labeled "Notes (e.g. Visitor access)" is now **Project summary** with the hint "Printed on the report", since that is where its text ends up. Keep gate codes and other private notes out of it.
 
 ### Fixed
 
@@ -29,6 +37,17 @@ All notable changes to this project will be documented in this file.
 - **Restore file picker:** Restore only offers .zip files, and choosing a file that isn't a ProjectReporter backup shows a plain explanation instead of a raw error.
 - **Note drafts survive:** A note being written is saved as you type. If the app is closed or killed, the note editor reopens with the text and says "Draft restored".
 - **Logo thumbnail:** Replacing the company logo now updates the thumbnail in Settings right away instead of showing the previous logo.
+- **Large text in setup:** the permission steps and onboarding pages scroll, their buttons stay pinned at the bottom (including **Let's Go!**), and Back goes to the previous page without losing what you typed. Before, the location step had no reachable buttons at the largest font size.
+- **Cut-off titles:** toolbar titles stay on one line and end in "…" instead of being clipped mid-letter; the photo viewer's "Captured …" line wraps.
+- **Home screen:** the report date wraps onto its own line instead of one character per line, and the **New Report** button is hidden on the empty screen (which has its own button).
+- **Report screen:** the photo grid and home list get room at the bottom so the last row can scroll clear of the action buttons, the scroll bar stays above them, and the buttons are hidden while selecting.
+- **Note editors at large text:** the word counter no longer wraps one letter per line, the template chips move into an **Insert** menu so the text area keeps its space, the photo note panel scrolls instead of covering the photo, and the camera's title and zoom labels no longer run under the buttons. While editing, the editors' top bars keep Undo, Redo and Save/Done fully visible and leave out the title, which could only show "…".
+- **Photo viewer:** a zoomed-in photo stays inside its area instead of drawing over the top bar's buttons.
+- **Settings:** the version/GitHub footer scrolls with the list instead of covering a third of the screen at large text sizes; long dialogs scroll.
+- **Status bar:** icons stay readable over the camera (1.6.1 fixed the note and photo screens).
+- **Rotation:** a selection of reports, photos or notes survives turning the phone.
+- **Keyboard:** screens now make room for the keyboard instead of Android sliding the whole window up, so the top bar stays on screen while you type (setup pages and the report details form).
+
 
 ## [1.6.1] - 2026-12-29
 

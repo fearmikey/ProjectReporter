@@ -130,17 +130,6 @@ class ReportViewModel @Inject constructor(
         _projectId.value = id
     }
 
-    fun updateProject(newId: String, newName: String, newEngineer: String, engineerPhone: String = "", clientCompany: String = "", poc: String = "", phoneNumber: String = "", notes: String = "", onResult: (Boolean) -> Unit) {
-        val oldId = _projectId.value ?: return
-        viewModelScope.launch {
-            val success = repository.updateProjectDetails(oldId, newId, newName, newEngineer, engineerPhone, clientCompany, poc, phoneNumber, notes)
-            if (success && oldId != newId) {
-                _projectId.value = newId
-            }
-            onResult(success)
-        }
-    }
-
     /**
      * Adds a photo the in-app camera took. Its time is the shutter press, not the moment it's
      * saved (a note can be added in review first).

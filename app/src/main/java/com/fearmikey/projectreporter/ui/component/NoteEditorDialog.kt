@@ -46,6 +46,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,7 +125,12 @@ fun NoteEditorDialog(
         )
     ) {
         DialogStatusBar(darkIcons = MaterialTheme.colorScheme.surface.luminance() > 0.5f)
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { paneTitle = if (isNew) "New Note" else "Edit Note" },
+            color = MaterialTheme.colorScheme.surface
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -134,16 +141,20 @@ fun NoteEditorDialog(
                 TopAppBar(
                     windowInsets = WindowInsets(0),
                     navigationIcon = {
-                        IconButton(onClick = ::requestClose) {
+                        TooltipIconButton(label = "Close", onClick = ::requestClose) {
                             Icon(Icons.Default.Close, contentDescription = "Close")
                         }
                     },
                     title = {
-                        Column {
+                        // At large text sizes the buttons use the whole bar and the title could only
+                        // show "…", so it's left out there (TalkBack still announces it as the pane title).
+                        if (!isLargeTextScale()) Column {
                             Text(
                                 if (isNew) "New Note" else "Edit Note",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (restoredDraft != null) {
                                 Text(
@@ -167,10 +178,10 @@ fun NoteEditorDialog(
                         }
                     },
                     actions = {
-                        IconButton(onClick = state::undo, enabled = state.history.canUndo) {
+                        TooltipIconButton(label = "Undo", onClick = state::undo, enabled = state.history.canUndo) {
                             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
                         }
-                        IconButton(onClick = state::redo, enabled = state.history.canRedo) {
+                        TooltipIconButton(label = "Redo", onClick = state::redo, enabled = state.history.canRedo) {
                             Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
                         }
                         Button(
@@ -178,9 +189,9 @@ fun NoteEditorDialog(
                             enabled = canSave,
                             contentPadding = PaddingValues(horizontal = 16.dp)
                         ) {
-                            Text("Save")
+                            Text("Save", maxLines = 1)
                         }
-                        IconButton(onClick = { showMenu = true }) {
+                        TooltipIconButton(label = "More options", onClick = { showMenu = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = "More options")
                         }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -234,10 +245,13 @@ fun NoteEditorDialog(
                     )
                 )
 
-                NoteQuickInsertRow(state)
+                // At large text sizes the chip row moves into the toolbar's Insert menu so the
+                // text area keeps most of the screen.
+                val compact = isLargeTextScale()
+                if (!compact) NoteQuickInsertRow(state)
 
                 Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-                    NoteFormattingToolbar(state, onDictate = dictate)
+                    NoteFormattingToolbar(state, onDictate = dictate, showInsertMenu = compact)
                 }
             }
         }

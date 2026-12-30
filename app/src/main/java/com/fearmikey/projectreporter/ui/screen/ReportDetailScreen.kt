@@ -14,6 +14,9 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +47,6 @@ import com.fearmikey.projectreporter.data.entity.PhotoEntity
 import com.fearmikey.projectreporter.data.model.ExportFormat
 import com.fearmikey.projectreporter.data.model.ExportOptions
 import com.fearmikey.projectreporter.ui.component.CameraPreview
-import com.fearmikey.projectreporter.ui.component.EditProjectDialog
 import com.fearmikey.projectreporter.ui.component.ExportSnackbarVisuals
 import com.fearmikey.projectreporter.ui.component.NoteEditorDialog
 import com.fearmikey.projectreporter.ui.component.NoteFormatter
@@ -49,11 +54,16 @@ import com.fearmikey.projectreporter.ui.component.rememberAppHaptics
 import com.fearmikey.projectreporter.ui.component.PhotoDetailDialog
 import com.fearmikey.projectreporter.ui.component.ReportScreenSnackbar
 import com.fearmikey.projectreporter.ui.component.ScrollbarMath
+import com.fearmikey.projectreporter.ui.component.StringSetSaver
+import com.fearmikey.projectreporter.ui.component.TooltipIconButton
+import com.fearmikey.projectreporter.ui.component.rememberCameraGate
 import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
 import com.fearmikey.projectreporter.ui.theme.StatusBarContentFor
 import com.fearmikey.projectreporter.ui.viewmodel.ReportViewModel
 import com.fearmikey.projectreporter.ui.viewmodel.SettingsViewModel
 import com.fearmikey.projectreporter.util.LocationAccess
+import com.fearmikey.projectreporter.util.ExportChoiceCodec
+import com.fearmikey.projectreporter.util.ExportChoicePrefs
 import com.fearmikey.projectreporter.util.PhotoShareFiles
 import java.io.File
 import java.text.SimpleDateFormat
@@ -86,6 +96,7 @@ fun ReportDetailScreen(
     projectId: String,
     onBack: () -> Unit,
     onRecycleBinClick: (projectId: String) -> Unit = {},
+    onEditProjectClick: (projectId: String) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -99,16 +110,18 @@ fun ReportDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = rememberAppHaptics()
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showSelectionMenu by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
 
     val reportItems = remember(photos, notes) {
         (photos.map { ReportItem.Photo(it) } + notes.map { ReportItem.Note(it) })
             .sortedByDescending { it.timestamp }
     }
 
-    var isSelectionMode by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    // Saveable, so a selection survives rotation.
+    var isSelectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(setOf<String>()) }
 
     BackHandler(enabled = isSelectionMode) {
         isSelectionMode = false
@@ -187,7 +200,12 @@ fun ReportDetailScreen(
 
     var showCamera by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by remember { mutableStateOf(false) }
-    var showExportDialog by remember { mutableStateOf(false) }
+    var showExportDialog by rememberSaveable { mutableStateOf(false) }
+    val openGallery = {
+        importPhotosLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    // Asks for the camera when needed; a refusal explains the gallery / App settings options.
+    val onTakePhoto = rememberCameraGate(onGranted = { showCamera = true }, onImportInstead = openGallery)
 
     // Android 13+ requires runtime permission to post the "export complete" notification.
     // Ask when the user starts an export; open the dialog regardless of the answer.
@@ -204,15 +222,23 @@ fun ReportDetailScreen(
             showExportDialog = true
         }
     }
-    var showEditProjectDialog by remember { mutableStateOf(false) }
     var noteToEdit by remember { mutableStateOf<NoteEntity?>(null) }
     // Tracked by id so the viewer always shows the latest saved note.
     var photoIdToView by rememberSaveable { mutableStateOf<Long?>(null) }
     val photoToView = photoIdToView?.let { id -> photos.find { it.photoId == id } }
     val gridState = rememberLazyGridState()
+    // Measured FAB stack height: the grid gets that much bottom padding so its last row can
+    // scroll clear of the buttons.
+    var fabHeightPx by remember { mutableIntStateOf(0) }
+    val fabHeight = with(LocalDensity.current) { fabHeightPx.toDp() }
+    val showFabs = !isSelectionMode
 
     StatusBarContentFor(
-        if (isSelectionMode) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary
+        when {
+            showCamera -> Color.Black
+            isSelectionMode -> MaterialTheme.colorScheme.surfaceVariant
+            else -> MaterialTheme.colorScheme.primary
+        }
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -222,13 +248,18 @@ fun ReportDetailScreen(
                 TopAppBar(
                     title = {
                         if (isSelectionMode) {
-                            Text("${selectedIds.size} selected")
+                            Text("${selectedIds.size} selected", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else {
-                            Text(project?.projectName ?: "Loading...", fontWeight = FontWeight.Bold)
+                            Text(
+                                project?.projectName ?: "Loading...",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = {
+                        TooltipIconButton(label = if (isSelectionMode) "Clear selection" else "Back", onClick = {
                             if (isSelectionMode) {
                                 isSelectionMode = false
                                 selectedIds = emptySet()
@@ -241,41 +272,45 @@ fun ReportDetailScreen(
                         }
                     },
                     actions = {
+                        // The right-most slot is always the labeled overflow menu, and the slot left of
+                        // it holds the main action (Export, or Delete while selecting), so icons don't
+                        // swap onto each other's spots when selection mode starts.
                         if (isSelectionMode) {
-                            IconButton(onClick = {
-                                selectedIds = reportItems.map { it.id }.toSet()
-                                haptics.selectionChanged()
-                            }) {
-                                Icon(Icons.Default.SelectAll, contentDescription = "Select all")
-                            }
                             // Share / Save to gallery act on the selected photos only (notes are skipped),
                             // in the order the grid shows them.
                             val photoIds = PhotoShareFiles.photoIdsInSelection(selectedIds)
                             val photosToExport = reportItems.mapNotNull { item ->
                                 (item as? ReportItem.Photo)?.photo?.takeIf { it.photoId in photoIds }
                             }
-                            IconButton(
+                            TooltipIconButton(
+                                label = "Delete selected",
                                 onClick = { showDeleteConfirm = true },
                                 enabled = selectedIds.isNotEmpty()
                             ) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                Icon(Icons.Default.Delete, contentDescription = "Delete selected")
                             }
-                            // In an overflow menu: with two more icons, a two-digit count wraps at 360 dp.
                             Box {
-                                IconButton(
-                                    onClick = { showSelectionMenu = true },
-                                    enabled = photosToExport.isNotEmpty()
-                                ) {
+                                TooltipIconButton(label = "More options", onClick = { showSelectionMenu = true }) {
                                     Icon(Icons.Default.MoreVert, contentDescription = "More options")
                                 }
                                 DropdownMenu(
-                                    expanded = showSelectionMenu && photosToExport.isNotEmpty(),
+                                    expanded = showSelectionMenu,
                                     onDismissRequest = { showSelectionMenu = false }
                                 ) {
                                     val count = photosToExport.size
                                     DropdownMenuItem(
-                                        text = { Text(if (count == 1) "Share photo" else "Share $count photos") },
+                                        text = { Text("Select all") },
+                                        leadingIcon = { Icon(Icons.Default.SelectAll, contentDescription = null) },
+                                        onClick = {
+                                            showSelectionMenu = false
+                                            selectedIds = reportItems.map { it.id }.toSet()
+                                            haptics.selectionChanged()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (count == 1) "Share photo" else if (count == 0) "Share photos" else "Share $count photos") },
                                         leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                                        enabled = count > 0,
                                         onClick = {
                                             showSelectionMenu = false
                                             viewModel.sharePhotos(photosToExport)
@@ -284,6 +319,7 @@ fun ReportDetailScreen(
                                     DropdownMenuItem(
                                         text = { Text("Save to gallery") },
                                         leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
+                                        enabled = count > 0,
                                         onClick = {
                                             showSelectionMenu = false
                                             viewModel.savePhotosToGallery(photosToExport)
@@ -294,34 +330,50 @@ fun ReportDetailScreen(
                                 }
                             }
                         } else {
-                            IconButton(
-                                onClick = { showEditProjectDialog = true },
-                                enabled = project != null
-                            ) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit Project")
+                            TooltipIconButton(label = "Export report", onClick = onExportClick) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = "Export report")
                             }
-                            IconButton(onClick = { 
-                                if (reportItems.isNotEmpty()) {
-                                    isSelectionMode = true
-                                    selectedIds = emptySet()
-                                    haptics.selectionChanged()
-                                }
-                            }) {
-                                Icon(Icons.Default.Checklist, contentDescription = "Select")
-                            }
-                            IconButton(onClick = { onRecycleBinClick(project?.projectId ?: projectId) }) {
-                                BadgedBox(
-                                    badge = {
-                                        if (deletedItemCount > 0) {
-                                            Badge { Text(if (deletedItemCount > 99) "99+" else deletedItemCount.toString()) }
-                                        }
+                            Box {
+                                TooltipIconButton(label = "More options", onClick = { showMenu = true }) {
+                                    BadgedBox(badge = { if (deletedItemCount > 0) Badge() }) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = "More options")
                                     }
-                                ) {
-                                    Icon(Icons.Default.DeleteSweep, contentDescription = "Recycle Bin")
                                 }
-                            }
-                            IconButton(onClick = onExportClick) {
-                                Icon(Icons.Default.Share, contentDescription = "Export PDF")
+                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Edit report details") },
+                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                        enabled = project != null,
+                                        onClick = {
+                                            showMenu = false
+                                            project?.let { onEditProjectClick(it.projectId) }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Select items") },
+                                        leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                                        enabled = reportItems.isNotEmpty(),
+                                        onClick = {
+                                            showMenu = false
+                                            isSelectionMode = true
+                                            selectedIds = emptySet()
+                                            haptics.selectionChanged()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (deletedItemCount > 0) "Recycle Bin (${if (deletedItemCount > 99) "99+" else deletedItemCount})"
+                                                else "Recycle Bin"
+                                            )
+                                        },
+                                        leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
+                                        onClick = {
+                                            showMenu = false
+                                            onRecycleBinClick(project?.projectId ?: projectId)
+                                        }
+                                    )
+                                }
                             }
                         }
                     },
@@ -334,38 +386,38 @@ fun ReportDetailScreen(
                 )
             },
             floatingActionButton = {
-                Column(
+                // Hidden while selecting: the selection actions live in the top bar.
+                if (showFabs) Column(
+                    modifier = Modifier.onSizeChanged { fabHeightPx = it.height },
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    com.fearmikey.projectreporter.ui.component.WithTooltip("Import from gallery") {
                     SmallFloatingActionButton(
-                        onClick = {
-                            importPhotosLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
+                        onClick = openGallery,
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ) {
                         Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Import from gallery")
                     }
+                    }
                     ExtendedFloatingActionButton(
-                        onClick = { showCamera = true },
+                        onClick = onTakePhoto,
                         icon = { Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                        text = { Text("Take Photo", fontWeight = FontWeight.Bold) },
+                        text = { Text("Take Photo", fontWeight = FontWeight.Bold, maxLines = 1) },
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         elevation = FloatingActionButtonDefaults.elevation(8.dp),
-                        modifier = Modifier.width(160.dp)
+                        modifier = Modifier.widthIn(min = 160.dp)
                     )
                     ExtendedFloatingActionButton(
                         onClick = { showNoteDialog = true },
                         icon = { Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                        text = { Text("Take Note", fontWeight = FontWeight.Bold) },
+                        text = { Text("Take Note", fontWeight = FontWeight.Bold, maxLines = 1) },
                         containerColor = MaterialTheme.colorScheme.secondary,
                         contentColor = MaterialTheme.colorScheme.onSecondary,
                         elevation = FloatingActionButtonDefaults.elevation(8.dp),
-                        modifier = Modifier.width(160.dp)
+                        modifier = Modifier.widthIn(min = 160.dp)
                     )
                 }
             }
@@ -377,7 +429,12 @@ fun ReportDetailScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(2.dp),
+                    contentPadding = PaddingValues(
+                        start = 2.dp,
+                        top = 2.dp,
+                        end = 2.dp,
+                        bottom = if (showFabs) fabHeight + 32.dp else 2.dp
+                    ),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
@@ -443,7 +500,10 @@ fun ReportDetailScreen(
                 VerticalScrollbar(
                     state = gridState,
                     rowStartIndices = gridRowStarts,
-                    modifier = Modifier.padding(padding)
+                    // Keep the thumb clear of the action buttons.
+                    modifier = Modifier
+                        .padding(padding)
+                        .padding(bottom = if (showFabs) fabHeight + 16.dp else 0.dp)
                 )
             }
         }
@@ -580,22 +640,6 @@ fun ReportDetailScreen(
             }
         )
     }
-
-    if (showEditProjectDialog && project != null) {
-        EditProjectDialog(
-            project = project!!,
-            role = profile?.role ?: "",
-            onDismiss = { showEditProjectDialog = false },
-            onConfirm = { _, newId, newName, newEngineer, newEngineerPhone, newClientCompany, newPoc, newPhoneNumber, newNotes, onResult ->
-                viewModel.updateProject(newId, newName, newEngineer, newEngineerPhone, newClientCompany, newPoc, newPhoneNumber, newNotes) { success ->
-                    if (success) {
-                        showEditProjectDialog = false
-                    }
-                    onResult(success)
-                }
-            }
-        )
-    }
 }
 
 /** e.g. "2 photos and 1 note", "1 photo", "3 notes". */
@@ -612,71 +656,71 @@ fun ExportOptionsDialog(
     onDismiss: () -> Unit,
     onConfirm: (ExportOptions) -> Unit
 ) {
-    var format by remember { mutableStateOf(ExportFormat.PDF) }
-    var photosPerPage by remember { mutableIntStateOf(1) }
-    var includeNotes by remember { mutableStateOf(true) }
-    var includeTimestamp by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    val prefs = remember { ExportChoicePrefs(context) }
+    // Starts from the choices of the last export.
+    val last = remember { prefs.load() }
+    var format by rememberSaveable { mutableStateOf(last.format) }
+    var photosPerPage by rememberSaveable { mutableIntStateOf(last.photosPerPage) }
+    var includeNotes by rememberSaveable { mutableStateOf(last.includeNotes) }
+    var includeTimestamp by rememberSaveable { mutableStateOf(last.includeTimestamp) }
+    val isPdf = format == ExportFormat.PDF
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export Report Options") },
+        title = { Text("Export Report") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Export Format", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+            val scrollState = rememberScrollState()
+            Box {
+                Column(
+                    modifier = Modifier
+                        .padding(end = com.fearmikey.projectreporter.ui.component.ScrollbarGutter)
+                        .verticalScroll(scrollState)
                 ) {
-                    ExportFormat.values().forEach { option ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
+                    Text("Format", style = MaterialTheme.typography.labelLarge)
+                    Column(Modifier.selectableGroup()) {
+                        ExportFormat.entries.forEach { option ->
+                            ExportChoiceRow(
+                                label = if (option == ExportFormat.PDF) "PDF" else "Word (.docx)",
                                 selected = format == option,
                                 onClick = { format = option }
                             )
-                            Text(text = if (option == ExportFormat.PDF) "PDF" else "Word (.docx)")
-                        }
-                    }
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                if (format == ExportFormat.PDF) {
-                    Text("Photos Per Page", style = MaterialTheme.typography.labelLarge)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(1, 2, 4).forEach { option ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(
-                                    selected = photosPerPage == option,
-                                    onClick = { photosPerPage = option }
-                                )
-                                Text(text = option.toString())
-                            }
                         }
                     }
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = includeNotes, onCheckedChange = { includeNotes = it })
-                    Text("Include Notes")
-                }
+                    // Always shown (disabled for Word) with the same label, so the dialog doesn't jump when the format changes.
+                    Text(
+                        "Photos per page (PDF only)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isPdf) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    )
+                    Column(Modifier.selectableGroup()) {
+                        ExportChoiceCodec.PHOTOS_PER_PAGE_CHOICES.forEach { option ->
+                            ExportChoiceRow(
+                                label = if (option == 1) "1 photo" else "$option photos",
+                                selected = photosPerPage == option,
+                                enabled = isPdf,
+                                onClick = { photosPerPage = option }
+                            )
+                        }
+                    }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = includeTimestamp, onCheckedChange = { includeTimestamp = it })
-                    Text("Include Timestamps")
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    ExportToggleRow("Include notes", includeNotes) { includeNotes = it }
+                    ExportToggleRow("Include timestamps", includeTimestamp) { includeTimestamp = it }
                 }
+                VerticalScrollbar(scrollState)
             }
         },
         confirmButton = {
             Button(onClick = {
-                // Photos-per-page is a PDF-only option (hidden for Word), so don't leak a stale choice
-                val perPage = if (format == ExportFormat.PDF) photosPerPage else 1
+                // Photos-per-page is a PDF-only option, so don't leak a stale choice into Word exports
+                val perPage = if (isPdf) photosPerPage else 1
+                // Remember the visible choices (including the PDF layout while Word is picked).
+                prefs.save(ExportOptions(format, photosPerPage, includeNotes, includeTimestamp))
                 onConfirm(ExportOptions(format, perPage, includeNotes, includeTimestamp))
             }) {
                 Text("Export")
@@ -688,6 +732,43 @@ fun ExportOptionsDialog(
             }
         }
     )
+}
+
+/** A radio choice whose whole row (not just the small circle) is the touch target. */
+@Composable
+private fun ExportChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            label,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        )
+    }
+}
+
+/** A checkbox whose whole row is the touch target. */
+@Composable
+private fun ExportToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(label)
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -84,6 +84,13 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    /** One-shot load for the edit form (null when the project is gone or in the Recycle Bin). */
+    fun loadProject(projectId: String, onResult: (ProjectEntity?) -> Unit) {
+        viewModelScope.launch {
+            onResult(repository.getProjectByIdDirect(projectId))
+        }
+    }
+
     fun checkProjectExists(projectId: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             // Must include projects in the Recycle Bin: inserting over one (REPLACE) would

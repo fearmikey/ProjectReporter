@@ -50,13 +50,13 @@ class SettingsViewModel @Inject constructor(
     val backupUiState: StateFlow<BackupUiState> = _backupUiState.asStateFlow()
 
     val appTheme: StateFlow<AppTheme> = settingsRepository.appTheme
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppTheme.DARK)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppTheme.DEFAULT)
 
     val themeSettings: StateFlow<ThemeSettings> = settingsRepository.themeSettings
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
-            ThemeSettings(AppTheme.DARK, false, false, ColorSchemeOption.INDUSTRIAL, FlashModeOption.OFF)
+            ThemeSettings(AppTheme.DEFAULT, false, false, ColorSchemeOption.INDUSTRIAL, FlashModeOption.OFF)
         )
 
     val profile: StateFlow<ProfileEntity?> = reportRepository.getProfileFlow()

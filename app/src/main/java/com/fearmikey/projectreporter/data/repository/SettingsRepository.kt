@@ -13,7 +13,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 enum class AppTheme {
-    LIGHT, DARK, SYSTEM
+    LIGHT, DARK, SYSTEM;
+
+    companion object {
+        /** Follows the phone's light/dark setting until the user picks a theme (was DARK before 1.7). */
+        val DEFAULT = SYSTEM
+
+        /** The stored choice, or [DEFAULT] when nothing (or something unknown) is stored. */
+        fun fromStored(name: String?): AppTheme = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
 }
 
 enum class ColorSchemeOption {
@@ -59,12 +67,7 @@ class SettingsRepository @Inject constructor(
     private val highContrastKey = booleanPreferencesKey("high_contrast")
 
     val themeSettings: Flow<ThemeSettings> = context.dataStore.data.map { preferences ->
-        val themeName = preferences[themeKey] ?: AppTheme.DARK.name
-        val appTheme = try {
-            AppTheme.valueOf(themeName)
-        } catch (e: Exception) {
-            AppTheme.DARK
-        }
+        val appTheme = AppTheme.fromStored(preferences[themeKey])
 
         val colorSchemeName = preferences[colorSchemeKey] ?: ColorSchemeOption.INDUSTRIAL.name
         val colorSchemeOption = try {
