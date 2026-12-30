@@ -15,4 +15,13 @@ sealed class Screen(val route: String) {
     object ReportDetail : Screen("report_detail/{projectId}") {
         fun createRoute(projectId: String) = "report_detail/$projectId"
     }
+    /** New site report form when no project is given; otherwise edits that project's details. */
+    object ProjectForm : Screen("project_form?projectId={projectId}") {
+        fun createRoute(projectId: String? = null) =
+            if (projectId == null) "project_form" else "project_form?projectId=${Uri.encode(projectId)}"
+
+        /** Set on the previous back stack entry when an edit changed the project's id. */
+        const val RENAMED_FROM = "project_renamed_from"
+        const val RENAMED_TO = "project_renamed_to"
+    }
 }

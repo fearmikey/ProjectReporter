@@ -48,7 +48,6 @@ import com.fearmikey.projectreporter.data.entity.PhotoEntity
 import com.fearmikey.projectreporter.data.model.ExportFormat
 import com.fearmikey.projectreporter.data.model.ExportOptions
 import com.fearmikey.projectreporter.ui.component.CameraPreview
-import com.fearmikey.projectreporter.ui.component.EditProjectDialog
 import com.fearmikey.projectreporter.ui.component.NoteEditorDialog
 import com.fearmikey.projectreporter.ui.component.NoteFormatter
 import com.fearmikey.projectreporter.ui.component.rememberAppHaptics
@@ -95,6 +94,7 @@ fun ReportDetailScreen(
     projectId: String,
     onBack: () -> Unit,
     onRecycleBinClick: (projectId: String) -> Unit = {},
+    onEditProjectClick: (projectId: String) -> Unit = {},
     viewModel: ReportViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -215,7 +215,6 @@ fun ReportDetailScreen(
             showExportDialog = true
         }
     }
-    var showEditProjectDialog by remember { mutableStateOf(false) }
     var noteToEdit by remember { mutableStateOf<NoteEntity?>(null) }
     // Tracked by id so the viewer always shows the latest saved note.
     var photoIdToView by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -340,7 +339,7 @@ fun ReportDetailScreen(
                                         enabled = project != null,
                                         onClick = {
                                             showMenu = false
-                                            showEditProjectDialog = true
+                                            project?.let { onEditProjectClick(it.projectId) }
                                         }
                                     )
                                     DropdownMenuItem(
@@ -611,22 +610,6 @@ fun ReportDetailScreen(
             onConfirm = { options ->
                 viewModel.exportReport(options)
                 showExportDialog = false
-            }
-        )
-    }
-
-    if (showEditProjectDialog && project != null) {
-        EditProjectDialog(
-            project = project!!,
-            role = profile?.role ?: "",
-            onDismiss = { showEditProjectDialog = false },
-            onConfirm = { _, newId, newName, newEngineer, newEngineerPhone, newClientCompany, newPoc, newPhoneNumber, newNotes, onResult ->
-                viewModel.updateProject(newId, newName, newEngineer, newEngineerPhone, newClientCompany, newPoc, newPhoneNumber, newNotes) { success ->
-                    if (success) {
-                        showEditProjectDialog = false
-                    }
-                    onResult(success)
-                }
             }
         )
     }

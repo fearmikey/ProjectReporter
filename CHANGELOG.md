@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
 - **Recycle Bin:** each item has labeled **Restore** and **Delete forever** buttons and shows the date and time it was deleted. "Restore all" and "Empty bin" are in the ⋮ menu.
 - **Export dialog:** the whole row of each option is tappable, the photos-per-page choice stays in place (disabled for Word) so the dialog no longer jumps, it scrolls at large text sizes, and it starts from the choices of your last export.
 - **Camera is optional:** setup lets you skip the camera, and a returning user without camera access goes straight to their reports. Tapping **Take Photo** without access asks again; once Android stops asking, a dialog explains how to turn it on and opens App settings. Gallery import and notes work without the camera.
+- **Report details form:** **New Report** and **Edit report details** open a full screen instead of a cramped popup. Create/Save sits in the top bar and stays disabled until the project has a name (the form says why), the fields scroll above the keyboard, phone fields open the number pad, and Close or Back asks before throwing away what you typed. Typed text survives turning the phone. Field labels stay on one line and match the report ("Point of Contact", "POC Phone"; "Optional" moved under Project Number).
+- **Project summary:** the field labeled "Notes (e.g. Visitor access)" is now **Project summary** with the hint "Printed on the report", since that is where its text ends up. Keep gate codes and other private notes out of it.
 
 ### Fixed
 
@@ -24,6 +26,7 @@ All notable changes to this project will be documented in this file.
 - **Settings:** the version/GitHub footer scrolls with the list instead of covering a third of the screen at large text sizes; long dialogs scroll.
 - **Status bar:** icons stay readable over the camera (1.6.1 fixed the note and photo screens).
 - **Rotation:** a selection of reports, photos or notes survives turning the phone.
+- **Keyboard:** screens now make room for the keyboard instead of Android sliding the whole window up, so the top bar stays on screen while you type (setup pages and the report details form).
 
 ## [1.6.1] - 2026-12-29
 

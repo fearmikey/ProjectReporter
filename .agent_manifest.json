@@ -70,6 +70,8 @@
         "screens": {
           "MainDashboardScreen": "app/src/main/java/com/fearmikey/projectreporter/ui/screen/MainDashboardScreen.kt",
           "ReportDetailScreen": "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt",
+          "ProjectFormScreen": "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProjectFormScreen.kt",
+          "ProjectFormLogic": "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProjectFormLogic.kt",
           "RecycleBinScreen": "app/src/main/java/com/fearmikey/projectreporter/ui/screen/RecycleBinScreen.kt",
           "SettingsScreen": "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt",
           "ProfileSetupScreen": "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProfileSetupScreen.kt",
@@ -88,7 +90,6 @@
           "NoteEditingControls": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteEditingControls.kt",
           "NoteFormatter": "app/src/main/java/com/fearmikey/projectreporter/ui/component/NoteFormatter.kt",
           "PhotoDetailDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt",
-          "EditProjectDialog": "app/src/main/java/com/fearmikey/projectreporter/ui/component/EditProjectDialog.kt",
           "Scrollbar": "app/src/main/java/com/fearmikey/projectreporter/ui/component/Scrollbar.kt",
           "TooltipIconButton": "app/src/main/java/com/fearmikey/projectreporter/ui/component/TooltipIconButton.kt",
           "CameraAccess": "app/src/main/java/com/fearmikey/projectreporter/ui/component/CameraAccess.kt",
@@ -120,6 +121,7 @@
         "NoteFormatterTest": "app/src/test/java/com/fearmikey/projectreporter/ui/component/NoteFormatterTest.kt",
         "CameraPermissionLogicTest": "app/src/test/java/com/fearmikey/projectreporter/ui/component/CameraPermissionLogicTest.kt",
         "RecycleBinLabelsTest": "app/src/test/java/com/fearmikey/projectreporter/ui/screen/RecycleBinLabelsTest.kt",
+        "ProjectFormLogicTest": "app/src/test/java/com/fearmikey/projectreporter/ui/screen/ProjectFormLogicTest.kt",
         "BackupServiceTest": "app/src/test/java/com/fearmikey/projectreporter/util/BackupServiceTest.kt",
         "PhotoGalleryFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoGalleryFilesTest.kt",
         "PhotoShareFilesTest": "app/src/test/java/com/fearmikey/projectreporter/util/PhotoShareFilesTest.kt",
@@ -130,10 +132,12 @@
   },
   "feature_data_flows": {
     "project_management": {
-      "description": "Create, edit, soft delete, and list field inspection projects.",
+      "description": "Create, edit, soft delete, and list field inspection projects. New and edited site report details use one full-screen form (ProjectFormScreen, nav route Screen.ProjectForm \"project_form?projectId=\"; no id = new): top bar with Close (Discard changes? confirm when dirty; system Back does the same), one-line title and a Create/Save text button that stays disabled until Project Name has text (the reason shows under the field once it was touched); scrolling form with the shared scrollbar and imePadding (MainActivity uses windowSoftInputMode=adjustResize, so the window isn't also panned); one-line labels (FieldLabel) matching the report wording; fields kept in rememberSaveable so rotation keeps typed text. New reports prefill Prepared by / Your phone from the profile. An edit that changes the Project Number sets Screen.ProjectForm.RENAMED_FROM/RENAMED_TO on the previous back stack entry's SavedStateHandle: ReportDetail switches to the new id, the dashboard moves a selection to it. Validation, dirty check and id rules live in ProjectFormLogic (unit tested). The project notes field is labeled \"Project summary\" (\"Printed on the report\") because exports print it under that heading.",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/MainDashboardScreen.kt",
-        "app/src/main/java/com/fearmikey/projectreporter/ui/component/EditProjectDialog.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProjectFormScreen.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProjectFormLogic.kt",
+        "app/src/main/java/com/fearmikey/projectreporter/MainActivity.kt (ProjectForm route wiring)"
       ],
       "viewmodel": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/viewmodel/MainViewModel.kt"
@@ -146,6 +150,9 @@
       ],
       "entities": [
         "app/src/main/java/com/fearmikey/projectreporter/data/entity/ProjectEntity.kt"
+      ],
+      "tests": [
+        "app/src/test/java/com/fearmikey/projectreporter/ui/screen/ProjectFormLogicTest.kt"
       ]
     },
     "photo_capture_and_watermarking": {
@@ -278,13 +285,13 @@
       "description": "One shared vertical scrollbar overlay (BoxScope.VerticalScrollbar overloads for ScrollState, LazyListState and LazyGridState) on every scrollable screen and dialog: thumb sized viewport/content and placed by scroll offset (lazy containers estimate from the average visible row height incl. spacing; the report grid passes row starts because notes span all 3 columns), shown while scrolling and 1.5 s after, hidden when content fits, thumb draggable for fast scrolling (24 dp touch target on the thumb only, only while visible). Pure geometry in ScrollbarMath (unit tested).",
       "ui": [
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/Scrollbar.kt",
-        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/MainDashboardScreen.kt (project list, New Site Report dialog)",
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/MainDashboardScreen.kt (project list)",
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ReportDetailScreen.kt (photo/note grid)",
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/RecycleBinScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/SettingsScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProfileSetupScreen.kt",
         "app/src/main/java/com/fearmikey/projectreporter/ui/component/PhotoDetailDialog.kt (photo note text)",
-        "app/src/main/java/com/fearmikey/projectreporter/ui/component/EditProjectDialog.kt"
+        "app/src/main/java/com/fearmikey/projectreporter/ui/screen/ProjectFormScreen.kt (new/edit site report form)"
       ],
       "tests": [
         "app/src/test/java/com/fearmikey/projectreporter/ui/component/ScrollbarMathTest.kt"

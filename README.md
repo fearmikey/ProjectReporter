@@ -44,7 +44,7 @@ ProjectReporter is an Android application designed for site engineers to documen
 <p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## Key Features
-- Project Management: Organize and edit site visits by project ID, name, and engineer details.
+- Project Management: Organize and edit site visits by project ID, name, and engineer details in a full-screen form that stays usable on small phones with large text (the Project summary field is printed on the report).
 - Multimedia Documentation: Capture and attach photos directly to project reports with configurable photo watermarks (Timestamp, GPS, Project Details), import photos from the gallery, save photos back to it (one or a whole selection), and share one or several photos with other apps through the system share sheet.
 - Custom Branding: Company logo upload support with dynamic color scheme extraction using AndroidX Palette.
 - Annotation & Rich Notes: Add detailed notes with interactive bullet lists, numbered lists, checklists, and undo/redo support.

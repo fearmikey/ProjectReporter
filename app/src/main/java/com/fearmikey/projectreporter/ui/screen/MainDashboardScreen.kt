@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
@@ -29,8 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import com.fearmikey.projectreporter.data.entity.ProjectEntity
-import com.fearmikey.projectreporter.ui.component.EditProjectDialog
-import com.fearmikey.projectreporter.ui.component.ScrollbarGutter
 import com.fearmikey.projectreporter.ui.component.StringSetSaver
 import com.fearmikey.projectreporter.ui.component.TooltipIconButton
 import com.fearmikey.projectreporter.ui.component.VerticalScrollbar
@@ -49,6 +46,11 @@ fun MainDashboardScreen(
     onProjectClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
     onRecycleBinClick: () -> Unit,
+    onNewReportClick: () -> Unit,
+    onEditProjectClick: (projectId: String) -> Unit,
+    /** (old id, new id) after an edit renamed a project, so a selection can follow it. */
+    renamedProject: Pair<String, String>? = null,
+    onRenamedProjectHandled: () -> Unit = {},
     viewModel: MainViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -60,8 +62,6 @@ fun MainDashboardScreen(
     val scope = rememberCoroutineScope()
     val haptics = rememberAppHaptics()
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showDialog by remember { mutableStateOf(false) }
-    var projectToEdit by remember { mutableStateOf<ProjectEntity?>(null) }
     val projectListState = rememberLazyListState()
 
     // Saveable, so a selection survives rotation.
@@ -79,6 +79,14 @@ fun MainDashboardScreen(
     }
 
     val selectedProjects = projects.filter { it.projectId in selectedProjectIds }
+
+    LaunchedEffect(renamedProject) {
+        val (oldId, newId) = renamedProject ?: return@LaunchedEffect
+        if (selectedProjectIds.contains(oldId)) {
+            selectedProjectIds = (selectedProjectIds - oldId) + newId
+        }
+        onRenamedProjectHandled()
+    }
 
     /** Soft-deletes projects into the Recycle Bin and offers an Undo snackbar. */
     fun moveToRecycleBin(toDelete: List<ProjectEntity>) {
@@ -179,7 +187,7 @@ fun MainDashboardScreen(
                                     enabled = selectedProjectIds.size == 1,
                                     onClick = {
                                         showSelectionMenu = false
-                                        projectToEdit = projects.find { it.projectId == selectedProjectIds.first() }
+                                        onEditProjectClick(selectedProjectIds.first())
                                     }
                                 )
                             }
@@ -236,7 +244,7 @@ fun MainDashboardScreen(
         floatingActionButton = {
             // Hidden on the empty screen (it has its own button) and while selecting.
             if (projects.isNotEmpty() && !isSelectionMode) ExtendedFloatingActionButton(
-                onClick = { showDialog = true },
+                onClick = onNewReportClick,
                 modifier = Modifier.onSizeChanged { fabHeightPx = it.height },
                 icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(28.dp)) },
                 text = { Text("New Report", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1) },
@@ -251,7 +259,7 @@ fun MainDashboardScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                onCreateClick = { showDialog = true }
+                onCreateClick = onNewReportClick
             )
         } else {
             Box(
@@ -294,7 +302,7 @@ fun MainDashboardScreen(
                                 }
                             },
                             onEditClick = {
-                                projectToEdit = project
+                                onEditProjectClick(project.projectId)
                             }
                         )
                     }
@@ -342,40 +350,6 @@ fun MainDashboardScreen(
                 dismissButton = {
                     TextButton(onClick = { showDeleteConfirm = false }) {
                         Text("Cancel")
-                    }
-                }
-            )
-        }
-
-        if (showDialog) {
-            CreateProjectDialog(
-                initialEngineerName = profile?.engineerName ?: "",
-                initialEngineerPhone = profile?.engineerPhone ?: "",
-                role = profile?.role ?: "",
-                onDismiss = { showDialog = false },
-                onCheckExists = { checkId, callback -> viewModel.checkProjectExists(checkId, callback) },
-                onConfirm = { id, name, engineer, engPhone, client, poc, phone, notes ->
-                    viewModel.createProject(id, name, engineer, engPhone, client, poc, phone, notes)
-                    showDialog = false
-                    onProjectClick(id)
-                }
-            )
-        }
-
-        projectToEdit?.let { project ->
-            EditProjectDialog(
-                project = project,
-                role = profile?.role ?: "",
-                onDismiss = { projectToEdit = null },
-                onConfirm = { oldId, newId, newName, newEngineer, newEngineerPhone, newClientCompany, newPoc, newPhone, newNotes, onResult ->
-                    viewModel.updateProject(oldId, newId, newName, newEngineer, newEngineerPhone, newClientCompany, newPoc, newPhone, newNotes) { success ->
-                        if (success) {
-                            if (selectedProjectIds.contains(oldId)) {
-                                selectedProjectIds = (selectedProjectIds - oldId) + newId
-                            }
-                            projectToEdit = null
-                        }
-                        onResult(success)
                     }
                 }
             )
@@ -531,136 +505,4 @@ fun ProjectCard(
             }
         }
     }
-}
-
-@Composable
-fun CreateProjectDialog(
-    initialEngineerName: String,
-    initialEngineerPhone: String = "",
-    role: String = "",
-    onDismiss: () -> Unit,
-    onCheckExists: (String, (Boolean) -> Unit) -> Unit,
-    onConfirm: (String, String, String, String, String, String, String, String) -> Unit
-) {
-    var id by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
-    var engineer by remember { mutableStateOf(initialEngineerName) }
-    var engineerPhone by remember { mutableStateOf(initialEngineerPhone) }
-    var clientCompany by remember { mutableStateOf("") }
-    var poc by remember { mutableStateOf("") }
-    var phoneNumber by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New Site Report") },
-        text = {
-            val formScrollState = rememberScrollState()
-            Box {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .padding(end = ScrollbarGutter)
-                        .verticalScroll(formScrollState)
-                ) {
-                    OutlinedTextField(
-                        value = id,
-                        onValueChange = {
-                            id = it
-                            errorMessage = null
-                        },
-                        label = { Text("Project Number (Optional)") },
-                        isError = errorMessage != null,
-                        supportingText = errorMessage?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Project Name") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = clientCompany,
-                        onValueChange = { clientCompany = it },
-                        label = { Text("Client Company") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = poc,
-                        onValueChange = { poc = it },
-                        label = { Text("Point of Contact (POC)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = phoneNumber,
-                        onValueChange = { phoneNumber = it },
-                        label = { Text("POC Phone Number") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
-                    )
-                    OutlinedTextField(
-                        value = engineer,
-                        onValueChange = { engineer = it },
-                        label = { Text(RoleLabels.nameLabel(role)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = engineerPhone,
-                        onValueChange = { engineerPhone = it },
-                        label = { Text(RoleLabels.phoneLabel(role)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
-                    )
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        label = { Text("Notes (e.g. Visitor access)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 3
-                    )
-                }
-                VerticalScrollbar(formScrollState)
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val trimmedId = id.trim()
-                    val trimmedName = name.trim()
-                    val trimmedEngineer = engineer.trim()
-                    if (trimmedName.isNotBlank()) {
-                        if (trimmedId.isNotBlank()) {
-                            onCheckExists(trimmedId) { exists ->
-                                if (exists) {
-                                    errorMessage = "Project Number already in use (check the Recycle Bin too)"
-                                } else {
-                                    onConfirm(trimmedId, trimmedName, trimmedEngineer, engineerPhone.trim(), clientCompany.trim(), poc.trim(), phoneNumber.trim(), notes.trim())
-                                }
-                            }
-                        } else {
-                            val autoId = "proj_${UUID.randomUUID()}"
-                            onConfirm(autoId, trimmedName, trimmedEngineer, engineerPhone.trim(), clientCompany.trim(), poc.trim(), phoneNumber.trim(), notes.trim())
-                        }
-                    }
-                },
-                enabled = name.isNotBlank()
-            ) {
-                Text("Create")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }

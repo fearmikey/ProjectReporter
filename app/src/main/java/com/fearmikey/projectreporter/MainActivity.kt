@@ -13,11 +13,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -117,7 +120,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             }
-                            composable(Screen.Dashboard.route) {
+                            composable(Screen.Dashboard.route) { entry ->
+                                val handle = entry.savedStateHandle
+                                val renamedFrom by handle.getStateFlow<String?>(Screen.ProjectForm.RENAMED_FROM, null).collectAsStateWithLifecycle()
+                                val renamedTo by handle.getStateFlow<String?>(Screen.ProjectForm.RENAMED_TO, null).collectAsStateWithLifecycle()
                                 MainDashboardScreen(
                                 onProjectClick = { projectId ->
                                     navController.navigate(Screen.ReportDetail.createRoute(projectId))
@@ -127,8 +133,48 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRecycleBinClick = {
                                     navController.navigate(Screen.RecycleBin.createRoute())
+                                },
+                                onNewReportClick = {
+                                    navController.navigateFrom(entry, Screen.ProjectForm.createRoute())
+                                },
+                                onEditProjectClick = { projectId ->
+                                    navController.navigateFrom(entry, Screen.ProjectForm.createRoute(projectId))
+                                },
+                                renamedProject = renamedFrom?.let { from -> renamedTo?.let { to -> from to to } },
+                                onRenamedProjectHandled = {
+                                    handle.remove<String>(Screen.ProjectForm.RENAMED_FROM)
+                                    handle.remove<String>(Screen.ProjectForm.RENAMED_TO)
                                 }
                             )
+                            }
+                            composable(
+                                route = Screen.ProjectForm.route,
+                                arguments = listOf(navArgument("projectId") {
+                                    type = NavType.StringType
+                                    nullable = true
+                                    defaultValue = null
+                                })
+                            ) { entry ->
+                                ProjectFormScreen(
+                                    projectId = entry.arguments?.getString("projectId"),
+                                    onClose = { navController.popFrom(entry) },
+                                    onCreated = { projectId ->
+                                        if (entry.isResumed()) {
+                                            navController.navigate(Screen.ReportDetail.createRoute(projectId)) {
+                                                popUpTo(Screen.ProjectForm.route) { inclusive = true }
+                                            }
+                                        }
+                                    },
+                                    onSaved = { oldId, newId ->
+                                        if (oldId != newId) {
+                                            navController.previousBackStackEntry?.savedStateHandle?.apply {
+                                                set(Screen.ProjectForm.RENAMED_FROM, oldId)
+                                                set(Screen.ProjectForm.RENAMED_TO, newId)
+                                            }
+                                        }
+                                        navController.popFrom(entry)
+                                    }
+                                )
                             }
                             composable(Screen.Settings.route) {
                                 SettingsScreen(
@@ -152,12 +198,20 @@ class MainActivity : ComponentActivity() {
                                 route = Screen.ReportDetail.route,
                                 arguments = listOf(navArgument("projectId") { type = NavType.StringType })
                             ) { backStackEntry ->
-                                val projectId = backStackEntry.arguments?.getString("projectId") ?: return@composable
+                                val routeProjectId = backStackEntry.arguments?.getString("projectId") ?: return@composable
+                                // An edit that changed the Project Number hands the new id back here.
+                                val renamedTo by backStackEntry.savedStateHandle
+                                    .getStateFlow<String?>(Screen.ProjectForm.RENAMED_TO, null)
+                                    .collectAsStateWithLifecycle()
+                                val projectId = renamedTo ?: routeProjectId
                                 ReportDetailScreen(
                                     projectId = projectId,
                                     onBack = { navController.popBackStack() },
                                     onRecycleBinClick = { id ->
                                         navController.navigate(Screen.RecycleBin.createRoute(id))
+                                    },
+                                    onEditProjectClick = { id ->
+                                        navController.navigateFrom(backStackEntry, Screen.ProjectForm.createRoute(id))
                                     }
                                 )
                             }
@@ -167,4 +221,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+private fun NavBackStackEntry.isResumed() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+
+/** Navigates only while [from] is on top, so a double tap doesn't open the form twice. */
+private fun NavHostController.navigateFrom(from: NavBackStackEntry, route: String) {
+    if (from.isResumed()) navigate(route)
+}
+
+/** Pops [entry] only while it is on top, so a double tap on Close/Save doesn't pop the screen behind it too. */
+private fun NavHostController.popFrom(entry: NavBackStackEntry) {
+    if (entry.isResumed()) popBackStack()
 }
